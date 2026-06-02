@@ -208,6 +208,126 @@
     </section>
   </div>
 
+  <!-- ── Audio Player screen (pre-analyse) ─────────────── -->
+  <div class="screen screen-player" data-route="/player">
+    <section class="player-screen">
+      <h1 class="analysis-title" data-anim>AUDIO ANALYSIS</h1>
+
+      <!-- peeking-eyes cat -->
+      <div class="player-cat" data-anim aria-hidden="true">
+        <svg viewBox="0 0 120 64" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <polygon points="34,26 28,4 52,24" fill="#ef7b41"/>
+          <polygon points="86,26 92,4 68,24" fill="#ef7b41"/>
+          <path d="M22 38 Q22 20 60 20 Q98 20 98 38 Q98 50 60 50 Q22 50 22 38 Z" fill="#ef7b41"/>
+          <ellipse cx="50" cy="33" rx="9" ry="11" fill="#fff"/>
+          <ellipse cx="70" cy="33" rx="9" ry="11" fill="#fff"/>
+          <circle cx="50" cy="31" r="4" fill="#272423"/>
+          <circle cx="70" cy="31" r="4" fill="#272423"/>
+          <ellipse cx="40" cy="54" rx="9" ry="6" fill="#ef7b41"/>
+          <ellipse cx="80" cy="54" rx="9" ry="6" fill="#ef7b41"/>
+        </svg>
+      </div>
+
+      <div class="player-panel" data-anim>
+        <div class="player-filename">MY MUSIC – MADE BY ME.MP3</div>
+        <div class="player-body">
+          <div class="player-card">
+            <div class="player-art"></div>
+            <div class="player-controls">
+              <div class="player-scrub"><span class="player-knob"></span></div>
+              <div class="player-transport">
+                <button type="button" aria-label="Rewind">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M11 6 4 12l7 6V6zm9 0-7 6 7 6V6z"/></svg>
+                </button>
+                <button type="button" aria-label="Pause">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>
+                </button>
+                <button type="button" aria-label="Forward">
+                  <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 6l7 6-7 6V6zM4 6l7 6-7 6V6z"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          <div class="player-right">
+            <div class="player-dots">•••</div>
+            <button class="analyse-btn" type="button">Analyse</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- particle stream connector + orb peeking from the bottom -->
+      <div class="particle-stream" aria-hidden="true">
+        <div class="particle-stream__flow"></div>
+      </div>
+      <div class="orb-slot orb-slot--audio" data-orb-slot></div>
+    </section>
+  </div>
+
+  <!-- ── Audio Analysis screen ─────────────────────────── -->
+  <div class="screen screen-analysis" data-route="/analysis">
+    <section class="analysis-screen">
+      <h1 class="analysis-title" data-anim>AUDIO ANALYSIS</h1>
+
+      <!-- upload / analyse-again actions (speech bubble) -->
+      <div class="analysis-actions" data-anim>
+        <button class="aa-btn" type="button">Upload New</button>
+        <button class="aa-btn" type="button">Analyse Again</button>
+      </div>
+
+      <!-- peeking cat over the panels -->
+      <div class="analysis-cat" data-anim aria-hidden="true">
+        <svg viewBox="0 0 120 92" fill="none" xmlns="http://www.w3.org/2000/svg">
+          <!-- ears -->
+          <polygon points="22,40 13,6 48,32" fill="#ef7b41"/>
+          <polygon points="98,40 107,6 72,32" fill="#ef7b41"/>
+          <polygon points="25,38 20,15 44,33" fill="#c85f2e"/>
+          <polygon points="95,38 100,15 76,33" fill="#c85f2e"/>
+          <!-- head, peeking from behind the panel edge -->
+          <path d="M14 46 Q14 78 60 78 Q106 78 106 46 Q106 30 60 30 Q14 30 14 46 Z" fill="#ef7b41"/>
+          <!-- face patch -->
+          <ellipse cx="60" cy="52" rx="35" ry="20" fill="#f8b58d"/>
+          <!-- happy closed eyes ^ ^ -->
+          <path d="M42 51 q6 -7 12 0" stroke="#272423" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <path d="M66 51 q6 -7 12 0" stroke="#272423" stroke-width="3.2" fill="none" stroke-linecap="round"/>
+          <!-- little mouth -->
+          <path d="M55 59 q5 5 10 0" stroke="#272423" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+          <!-- paws gripping the edge -->
+          <ellipse cx="38" cy="80" rx="10" ry="7.5" fill="#ef7b41"/>
+          <ellipse cx="82" cy="80" rx="10" ry="7.5" fill="#ef7b41"/>
+        </svg>
+      </div>
+
+      <div class="analysis-grid">
+        <!-- left: lyrics -->
+        <div class="aa-panel aa-lyrics" data-anim>
+          <span class="aa-lyrics-text">LYRICS EXTRACTED FROM THE SONG</span>
+        </div>
+
+        <!-- right: stats + insights -->
+        <div class="aa-col">
+          <div class="aa-panel aa-stats" data-anim>
+            <div class="aa-stat"><span class="aa-stat-label">BPM</span><span class="aa-stat-value">88</span></div>
+            <div class="aa-stat"><span class="aa-stat-label">Duration</span><span class="aa-stat-value">02:26</span></div>
+            <div class="aa-stat"><span class="aa-stat-label">Lyrics</span><span class="aa-stat-value">34 lines</span></div>
+            <div class="aa-stat"><span class="aa-stat-label">Scale</span><span class="aa-stat-value">C# Major</span></div>
+          </div>
+
+          <div class="aa-panel aa-insights" data-anim>
+            <div class="aa-insights-title">Song Insights</div>
+            <p class="aa-insights-body">
+              This song is a heartfelt declaration of profound and sincere love. The narrator
+              expresses deep devotion, a desire to protect their beloved, and an unwavering
+              commitment, even admitting to not being eloquent ('shayar') or 'sensible' in the
+              eyes of the world. The emotional journey moves from gentle promises and protective
+              vows to a powerful statement of inability to live apart from the loved one,
+              …
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
   <!-- ── Fox mascot (bottom-right) ─────────────────────── -->
   <div class="mascot" aria-hidden="true">
     <svg viewBox="0 0 80 68" fill="none" xmlns="http://www.w3.org/2000/svg">

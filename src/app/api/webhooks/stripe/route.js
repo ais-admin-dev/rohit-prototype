@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import stripe from 'stripe';
 import { createAdminClient } from '@/utils/supabase-admin';
 
-const stripeClient = new stripe(process.env.STRIPE_SECRET_KEY);
+function createStripeClient() {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new stripe(process.env.STRIPE_SECRET_KEY);
+}
 
 export async function POST(req) {
   const payload = await req.text();
@@ -11,6 +16,7 @@ export async function POST(req) {
   let event;
 
   try {
+    const stripeClient = createStripeClient();
     event = stripeClient.webhooks.constructEvent(payload, sig, process.env.STRIPE_WEBHOOK_SECRET);
   } catch (err) {
     return NextResponse.json({ error: 'Webhook signature verification failed' }, { status: 400 });

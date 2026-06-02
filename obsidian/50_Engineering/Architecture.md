@@ -63,23 +63,37 @@ Rebuild after: characters added/updated, locations added/updated, wardrobe assig
 - Inline JSX styles: use rem strings (`'0.75rem'` not `'12px'`).
 - Completed 2026-05-19: full codebase refactor — globals.css, components.css, and all screen/component JS files converted.
 
-## New UI Prototype (`new-ui/`)
+## New UI App (`new-ui/`)
 
-A standalone static prototype separate from the Next.js app, used to build and validate the new design direction screen-by-screen before integrating.
+A standalone Next.js app separate from the backend/root app, used to build and validate the new design direction screen-by-screen while keeping backend execution in the root app.
 
 ### Structure
-- `new-ui/index.html` — Starting Screen: full-viewport layout, two floating sidebar pills, centred orb video, fox mascot
-- `new-ui/styles.css` — All styles: design tokens, diagonal-dash background, pill shapes, starburst badge, orb glow/breathe animation
-- `new-ui/server.js` — Lightweight Node HTTP server (port 3002); routes `/public/*` → project-root `public/` so assets like `brain_loop_alpha.webm` and `bg-pattern.png` are served correctly
-- `new-ui/package.json` — `npm run dev` → `node server.js`
+- `new-ui/src/app/[[...slug]]/page.js` — Catch-all new UI route that mounts the canvas through a client-only wrapper so deep-linked canvas screens do not SSR a stale route tree.
+- `new-ui/src/components/CanvasAppClient.js` — `next/dynamic` client-only entrypoint for the browser-driven canvas.
+- `new-ui/src/components/CanvasApp.js` — Canvas shell and route orchestration for Dashboard, Start/Brain, Audio Upload, Player, Analysis, Script Upload, Script Analysis, Characters, and Locations.
+- `new-ui/src/components/BrainHubScreen.js` — Brain/orb hub that marks audio/script done and unlocks next-step floating nodes.
+- `new-ui/src/components/DashboardScreen.js` — Project library UI for list/create/delete, with demo-mode fallback until auth is native.
+- `new-ui/src/components/EntityCanvasScreen.js` — Shared character/location infinite canvas screen, seeded from retained script/project entities into draggable empty templates.
+- `new-ui/src/hooks/useInfiniteEntityCanvas.js` — Pan/zoom/drag/history/minimap hook for entity canvases.
+- `new-ui/src/components/ScriptUploadScreen.js` — Script upload surface with generate-from-lyrics, explicit Analyse Script, and return-state Next actions.
+- `new-ui/src/components/ScriptAnalysisScreen.js` — Script analysis surface showing the full script, truncated scene/section cards, and extracted character/location names.
+- `new-ui/src/components/WorkflowStepMenu.js` — Hamburger dropdown that imports old UI workflow step semantics and maps available steps to new UI canvas routes.
+- `new-ui/src/hooks/useDashboardProjects.js` — Dashboard state hook backed by `new-ui/src/lib/dashboardClient.js`.
+- `new-ui/src/lib/canvasRouter.js` — GSAP transition engine for dashboard/start/audio/player/analysis routing, orb movement, cat assembly, and screen build-in.
+- `new-ui/src/app/api/backend/[...path]/route.js` — Backend bridge proxy. Maps new UI `/api/backend/:path*` to backend app `/api/:path*`.
+- `new-ui/src/lib/backendCatalog.js` — Machine-readable backend feature transfer catalog exposed at `GET /api/backend/features`.
+- `new-ui/src/lib/dashboardClient.js` — Client helpers for the copied project dashboard backend (`list/create/delete` projects).
+- `new-ui/docs/backend-feature-transfer.md` — Permanent transferred/left-out backend feature inventory.
+- `new-ui/docs/old-ui-backend-feature-checklist.md` — Screen-by-screen old UI backend migration checklist with checkboxes for implementation parity.
+- `new-ui/package.json` — `npm run dev` → `next dev --port 3002`.
 
 ### Design tokens (shared with main app)
 Same 8-shade palette (`--jaffa-*`, `--mine-*`) and typefaces (Raleway / Catamaran / Mukta Vaani) from `ui/palette.md`.
 
 ### Sidebar pattern
-Two independent floating pill elements (`position: fixed`, left-anchored) — **not** a sidebar column:
-- **Profile pill** (top-left): circular avatar + 12-point orange starburst badge with hamburger ≡
-- **Tools pill** (bottom-left): undo, redo, fit-to-screen, layers/bubbles, zoom-in, zoom-out
+Two independent floating systems (`position: fixed`, left-anchored) — **not** a full-height app sidebar column:
+- **Workflow hamburger menu** (top-left): profile pill plus hamburger badge. Tapping the badge opens a dropdown from that origin; tapping again closes it. It follows the current new UI flow: Dashboard -> Audio Upload -> Music Player -> Audio Analysis -> Script Upload -> Script Analysis -> Brain Hub -> Characters -> Locations, then pending production surfaces (Looks, Shot Plan, Shots, Clips, Editor).
+- **Tools pill** (bottom-left): undo, redo, fit-to-screen, minimap, zoom-in, zoom-out. These publish route-scoped canvas tool events and become functional on Characters/Locations canvases.
 
 ### Background
 `public/bg-pattern.png` tiled with `background-size: 25vw auto` (4 columns, infinite y) so the grain scales with browser zoom and tiles downward as content grows.
@@ -89,10 +103,25 @@ Fox SVG fixed bottom-right. Planned: Phase 1 — CSS keyframe idle/hover/click a
 
 ### How to run
 ```
-cd new-ui && npm run dev   # http://localhost:3002
+npm run dev                # backend/root app on http://localhost:3000
+cd new-ui && npm run dev   # new UI on http://localhost:3002
 ```
 
+Set `STUDIO_BACKEND_ORIGIN` in `new-ui/.env.local` when the backend app is not on `http://localhost:3000`. Current transferred backend features are project dashboard list/create/delete/detail (`/api/dashboard/projects`, `/api/dashboard/projects/[projectId]`), audio upload (`/api/studio/upload-audio`), retained audio/analysis hydration, and audio analysis (`/api/analyze`). The dashboard boots first and imports existing projects by forwarding the old backend localhost session cookie for dashboard routes; bearer token query/local storage/env remains available until a native auth/session surface exists.
+
 ## Change Log
+- 2026-06-02: Replaced character/location name-preview screens with reusable infinite canvases. Each canvas seeds one empty draggable template per extracted script entity, supports pan/zoom, undo/redo, fit view, minimap, zoom controls, and an add-template bottom action pill.
+- 2026-06-02: Updated Brain Hub progression after Script Analysis. Once `project_state.script` exists, the Brain Hub marks script done, unlocks floating Characters and Locations nodes, and routes to entity canvases backed by retained project/script entities.
+- 2026-06-02: Fixed the new UI `/script` route so cat-upload screens reveal their `[data-anim]` action bubbles on direct load and animated entry; uploaded scripts now expose Analyse Script / Next instead of looking like a dead end.
+- 2026-06-02: Made the new UI catch-all route mount the canvas client-only through `CanvasAppClient` to avoid hydration mismatches between server-rendered route trees and client-side canvas routing.
+- 2026-06-02: Reworked the new UI workflow navigation into `WorkflowStepMenu`, a hamburger-triggered dropdown from the profile badge origin. It follows the current new UI flow from Dashboard through Script Analysis and Brain Hub, with future production surfaces visible as pending.
+- 2026-06-02: Split Script Upload and Script Analysis into focused new UI components, changed audio-analysis Next to route into `/script`, and made script upload/generation wait for an explicit Analyse Script click before navigating to `/script-analysis`.
+- 2026-06-02: Added retained project hydration for the new UI so opening a saved project fetches `/api/dashboard/projects/[projectId]`, restores `projects.audio_url` and `project_state.analysis`, and routes directly to Player or Analysis when appropriate.
+- 2026-06-02: Added `new-ui/docs/old-ui-backend-feature-checklist.md` as the permanent checkbox tracker for old UI backend behavior by screen, checked against current new UI dashboard/audio/analysis implementation.
+- 2026-06-02: Updated the new UI backend bridge/dashboard hook so project dashboard routes import existing projects from the old backend session cookie before falling back to demo data.
+- 2026-06-02: Built the new UI project dashboard screen, made `/dashboard` the canvas boot route, wired list/create/delete through `useDashboardProjects`, and added demo-mode project rows when auth is unavailable.
+- 2026-06-02: Copied the project dashboard backend into route handlers: `/api/dashboard/projects` lists and creates authenticated user projects, `/api/dashboard/projects/[projectId]` deletes a project and nested Supabase assets, and `new-ui/src/lib/dashboardClient.js` exposes the bridge client for the future dashboard UI.
+- 2026-06-01: Added the `new-ui` backend bridge to the separate backend app, wired the current Audio/Player/Analysis screens to audio upload and `/api/analyze`, created `new-ui/docs/backend-feature-transfer.md`, and added the bridge-only backend route `/api/studio/upload-audio`.
 - 2026-05-29: Started `new-ui/` standalone prototype (port 3002) for the new design direction. Starting Screen: full-viewport layout, two floating dark pills (profile top-left + tools bottom-left), `brain_loop_alpha.webm` orb centred with breathing glow, `bg-pattern.png` tiled 4-across infinite-y background, fox mascot placeholder bottom-right (Phase 2 will be a Rive animated companion).
 - 2026-05-21: Implemented the Brain Dump workflow for screen 3 with script/theme, PDF/TXT/Markdown script upload extraction via `/api/extract-script-file`, character and location tabs, Supabase reference uploads, KB status/rebuild controls, and `/api/process-wardrobe-brain-dump` for multimodal wardrobe/location/style summarisation. Added `getShotBrainContext` and `shotOrchestration.js`, and wired shot image/video/rewrite prompts to the richer brain context with explicit no-new-entity and wardrobe-continuity rules.
 - 2026-05-20: Hardened `generate-shot-video` Veo failure recovery for filtered/audio-triggered responses: added explicit non-fallback classification for safety-filter errors, one-time prompt sanitization retry mode (`buildAudioSafePrompt`) after audio-filter failures, and aligned retryability classification in `googleModelFallbacks` so provider "try again" wording no longer mislabels non-retryable filtered failures.

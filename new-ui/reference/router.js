@@ -54,6 +54,7 @@ function animateScreen(screen, mode) {
 /* ── Orb target (overlay the active screen's slot) ─────────────── */
 function orbTargetFor(path) {
   const slot = screenFor(path).querySelector('[data-orb-slot]');
+  if (!slot) return null;                       // screens without an orb (e.g. /analysis)
   const r = slot.getBoundingClientRect();
   const base = orb.offsetWidth || 1;          // --orb-base px (ignores transform)
   return { x: r.left, y: r.top, scale: r.width / base };
@@ -140,9 +141,60 @@ function buildReverseTL(target) {
   return tl;
 }
 
+/* ── Generic orb glide (no cat assembly) — used for /player ─────── */
+function buildGlideTL(target) {
+  const tl = gsap.timeline({ onComplete: dropLeaving });
+  tl.to(orbBtn, { scaleX: 1.12, scaleY: 0.88, duration: 0.16, ease: 'power2.in' });
+  tl.to(orb,    { x: target.x, y: target.y, scale: target.scale, duration: 0.6, ease: 'power3.inOut' }, 0.1);
+  tl.to(orbBtn, { scaleX: 1, scaleY: 1, duration: 0.4, ease: 'elastic.out(1, 0.5)' }, '>');
+  return tl;
+}
+
 /* ── Orchestration ─────────────────────────────────────────────── */
 function runTransition(path, animate) {
+  // ── Player screen: orb peeks from the bottom (like /audio) but with no
+  //    cat-card assembly; the panel + cat build in. ──
+  if (path === '/player') {
+    if (gsapReady) gsap.set(orb, { autoAlpha: 1 });
+    else orb.style.opacity = '1';
+    animateScreen(screenFor('/player'), 'in');
+    const slotTarget = orbTargetFor('/player');
+    if (!gsapReady || !slotTarget) {
+      if (slotTarget) orb.style.transform = `translate(${slotTarget.x}px, ${slotTarget.y}px) scale(${slotTarget.scale})`;
+      dropLeaving();
+      return;
+    }
+    primeOrbOrigins();
+    if (activeTL) activeTL.kill();
+    setCatState('closed');
+    if (animate) {
+      activeTL = buildGlideTL(slotTarget);
+      if (leavingScreen) animateScreen(leavingScreen, 'out');
+    } else {
+      gsap.set(orb, { x: slotTarget.x, y: slotTarget.y, scale: slotTarget.scale });
+      gsap.set(orbBtn, { scaleX: 1, scaleY: 1 });
+      dropLeaving();
+    }
+    return;
+  }
+
+  // ── Analysis screen has no orb — hide it and build the panels in ──
+  if (path === '/analysis') {
+    if (activeTL) activeTL.kill();
+    if (gsapReady) gsap.to(orb, { autoAlpha: 0, duration: 0.3, ease: 'power2.out' });
+    else orb.style.opacity = '0';
+    if (animate && leavingScreen) animateScreen(leavingScreen, 'out');
+    animateScreen(screenFor('/analysis'), 'in');
+    dropLeaving();
+    return;
+  }
+
+  // Any other screen owns the orb — make sure it's visible again.
+  if (gsapReady) gsap.set(orb, { autoAlpha: 1 });
+  else orb.style.opacity = '1';
+
   const target = orbTargetFor(path);
+  if (!target) { dropLeaving(); return; }
 
   if (!gsapReady) {                              // graceful fallback: snap
     orb.style.transform = `translate(${target.x}px, ${target.y}px) scale(${target.scale})`;
@@ -212,6 +264,30 @@ if (dropzone) {
   ['dragleave', 'drop'].forEach((ev) =>
     dropzone.addEventListener(ev, (e) => { e.preventDefault(); dropzone.classList.remove('is-drag'); }),
   );
+  // Dropping an audio file advances to the player screen.
+  dropzone.addEventListener('drop', (e) => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) navigate('/player');
+  });
+}
+
+// Choosing a file via the browse picker advances to the player screen.
+const dropInput = document.querySelector('.dropzone-input');
+if (dropInput) {
+  dropInput.addEventListener('change', () => {
+    if (dropInput.files && dropInput.files.length) navigate('/player');
+  });
+}
+
+// Player screen → ANALYSE runs the (mock) analysis and shows results.
+const analyseBtn = document.querySelector('.analyse-btn');
+if (analyseBtn) analyseBtn.addEventListener('click', () => navigate('/analysis'));
+
+// Analysis screen actions: Upload New → back to upload, Analyse Again → player.
+const analysisActions = document.querySelectorAll('.analysis-actions .aa-btn');
+if (analysisActions.length === 2) {
+  analysisActions[0].addEventListener('click', () => navigate('/audio'));   // Upload New
+  analysisActions[1].addEventListener('click', () => navigate('/player'));  // Analyse Again
 }
 
 /* ── Init ──────────────────────────────────────────────────────── */

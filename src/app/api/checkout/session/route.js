@@ -2,7 +2,12 @@ import { NextResponse } from 'next/server';
 import stripe from 'stripe';
 import { createClient } from '@/utils/supabase-server';
 
-const stripeClient = new stripe(process.env.STRIPE_SECRET_KEY);
+function createStripeClient() {
+  if (!process.env.STRIPE_SECRET_KEY) {
+    throw new Error('STRIPE_SECRET_KEY is not configured');
+  }
+  return new stripe(process.env.STRIPE_SECRET_KEY);
+}
 
 export async function POST(req) {
   try {
@@ -14,6 +19,7 @@ export async function POST(req) {
     }
 
     const { priceId, credits } = await req.json();
+    const stripeClient = createStripeClient();
 
     // Create Stripe Checkout Session
     const session = await stripeClient.checkout.sessions.create({

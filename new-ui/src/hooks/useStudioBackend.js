@@ -1,0 +1,419 @@
+'use client';
+
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  analyzeAudio,
+  extractScriptFile,
+  formatDuration,
+  generateScriptFromLyrics,
+  getInitialBackendConfig,
+  normalizeAnalysis,
+  uploadAudioFile,
+  validateAudioFile,
+  validateScriptFile,
+} from '@/lib/backendClient';
+import { extractAudioArtworkUrl } from '@/lib/audioArtwork';
+import {
+  accessTokenFromRuntime,
+  getDashboardProject,
+} from '@/lib/dashboardClient';
+
+const initialState = () => {
+  return {
+    projectId: '',
+    fileName: '',
+    previewUrl: '',
+    audioUrl: '',
+    artworkUrl: '',
+    duration: 0,
+    projectIsDemo: false,
+    uploadStatus: 'idle',
+    analysisStatus: 'idle',
+    analysis: null,
+    script: null,
+    scriptStatus: 'idle',
+    scriptFileName: '',
+    characters: [],
+    locations: [],
+    error: '',
+  };
+};
+
+function hasRetainedAnalysis(analysis) {
+  if (!analysis) return false;
+  return Boolean(
+    analysis.summary
+    || analysis.genre
+    || analysis.mood
+    || analysis.bpm
+    || analysis.audio_duration_seconds
+    || analysis.lyrics?.length
+  );
+}
+
+function retainedProjectState(project = {}, summary = {}, options = {}) {
+  const projectState = project.project_state || {};
+  const rawAnalysis = projectState.analysis || null;
+  const analysis = rawAnalysis ? normalizeAnalysis(rawAnalysis) : null;
+  const audioUrl = String(
+    options.audioUrl
+    || summary.audio_url
+    || project.audio_url
+    || ''
+  );
+  const title = String(options.audioName || project.title || summary.title || '').trim();
+  const duration = Number(
+    analysis?.audio_duration_seconds
+    || projectState.audio_duration_seconds
+    || 0
+  );
+
+  const scriptState = projectState.script;
+  const hasScript = Boolean(
+    scriptState
+    && (scriptState.summary || scriptState.raw_text || scriptState.scenes?.length || scriptState.file_name)
+  );
+
+  return {
+    audioUrl,
+    previewUrl: audioUrl,
+    fileName: audioUrl ? (title || 'Project audio') : '',
+    duration: Number.isFinite(duration) && duration > 0 ? duration : 0,
+    analysis: hasRetainedAnalysis(analysis) ? analysis : null,
+    analysisStatus: hasRetainedAnalysis(analysis) ? 'ready' : 'idle',
+    uploadStatus: audioUrl ? 'uploaded' : 'idle',
+    script: hasScript ? scriptState : null,
+    scriptStatus: hasScript ? 'ready' : 'idle',
+    scriptFileName: hasScript ? (scriptState.file_name || '') : '',
+    characters: Array.isArray(projectState.characters) ? projectState.characters : [],
+    locations: Array.isArray(projectState.locations) ? projectState.locations : [],
+  };
+}
+
+export function useStudioBackend() {
+  const [state, setState] = useState(initialState);
+  const objectUrlRef = useRef('');
+  const artworkUrlRef = useRef('');
+  const artworkRequestRef = useRef(0);
+  const projectRequestRef = useRef(0);
+
+  useEffect(() => () => {
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+    }
+    if (artworkUrlRef.current) {
+      URL.revokeObjectURL(artworkUrlRef.current);
+    }
+  }, []);
+
+  const hydrateProject = useCallback(async (projectId, options = {}) => {
+    const nextProjectId = String(projectId || '').trim();
+    if (!nextProjectId || options.isDemo) return { ok: false };
+
+    const requestId = projectRequestRef.current + 1;
+    projectRequestRef.current = requestId;
+
+    try {
+      const data = await getDashboardProject({
+        projectId: nextProjectId,
+        accessToken: accessTokenFromRuntime() || undefined,
+      });
+
+      if (projectRequestRef.current !== requestId) return { ok: false, stale: true };
+
+      const retained = retainedProjectState(data.project, data.summary, options);
+      setState((prev) => {
+        if (prev.projectId !== nextProjectId) return prev;
+        return {
+          ...prev,
+          ...retained,
+          projectIsDemo: false,
+          error: '',
+        };
+      });
+
+      return { ok: true, project: data.project, summary: data.summary };
+    } catch (error) {
+      if (projectRequestRef.current === requestId) {
+        setState((prev) => {
+          if (prev.projectId !== nextProjectId) return prev;
+          return {
+            ...prev,
+            error: prev.audioUrl
+              ? ''
+              : error.message || 'Saved project audio could not be loaded.',
+          };
+        });
+      }
+
+      return { ok: false, error };
+    }
+  }, []);
+
+  useEffect(() => {
+    const config = getInitialBackendConfig();
+    if (!config.projectId) return;
+
+    setState((prev) => ({
+      ...prev,
+      projectId: config.projectId,
+      projectIsDemo: false,
+      fileName: config.audioName || prev.fileName,
+      previewUrl: config.audioUrl || prev.previewUrl,
+      audioUrl: config.audioUrl || prev.audioUrl,
+      uploadStatus: config.audioUrl ? 'uploaded' : prev.uploadStatus,
+    }));
+
+    void hydrateProject(config.projectId, {
+      audioName: config.audioName,
+      audioUrl: config.audioUrl,
+    });
+  }, [hydrateProject]);
+
+  const setAudioDuration = useCallback((duration) => {
+    const nextDuration = Number(duration);
+    if (!Number.isFinite(nextDuration) || nextDuration <= 0) return;
+    setState((prev) => ({ ...prev, duration: nextDuration }));
+  }, []);
+
+  const selectProject = useCallback((projectId, options = {}) => {
+    const nextProjectId = String(projectId || '').trim();
+    const audioUrl = options.audioUrl && !options.isDemo ? String(options.audioUrl) : '';
+    const retained = options.project && !options.isDemo
+      ? retainedProjectState(options.project, options.summary, options)
+      : {
+          audioUrl,
+          previewUrl: audioUrl,
+          fileName: audioUrl ? (options.audioName || 'Project audio') : '',
+          duration: 0,
+          analysis: null,
+          analysisStatus: 'idle',
+          uploadStatus: audioUrl ? 'uploaded' : 'idle',
+        };
+
+    setState((prev) => ({
+      ...prev,
+      projectId: nextProjectId,
+      projectIsDemo: Boolean(options.isDemo),
+      ...retained,
+      artworkUrl: '',
+      error: '',
+    }));
+
+    if (nextProjectId && !options.isDemo && !options.project?.project_state) {
+      void hydrateProject(nextProjectId, options);
+    }
+
+    return nextProjectId;
+  }, [hydrateProject]);
+
+  const selectAudioFile = useCallback(async (file) => {
+    const validationError = validateAudioFile(file);
+    if (validationError) {
+      setState((prev) => ({ ...prev, error: validationError }));
+      return { ok: false, error: validationError };
+    }
+
+    if (objectUrlRef.current) {
+      URL.revokeObjectURL(objectUrlRef.current);
+    }
+    if (artworkUrlRef.current) {
+      URL.revokeObjectURL(artworkUrlRef.current);
+      artworkUrlRef.current = '';
+    }
+
+    const previewUrl = URL.createObjectURL(file);
+    objectUrlRef.current = previewUrl;
+    const artworkRequestId = artworkRequestRef.current + 1;
+    artworkRequestRef.current = artworkRequestId;
+
+    const canUseBackend = Boolean(state.projectId && !state.projectIsDemo);
+
+    setState((prev) => ({
+      ...prev,
+      fileName: file.name,
+      previewUrl,
+      audioUrl: '',
+      artworkUrl: '',
+      analysis: null,
+      analysisStatus: 'idle',
+      uploadStatus: canUseBackend ? 'uploading' : 'local',
+      error: canUseBackend ? '' : (
+        state.projectIsDemo
+          ? 'Demo projects are local previews until auth is connected.'
+          : 'Open this UI with ?projectId=PROJECT_ID to save audio to the backend.'
+      ),
+    }));
+
+    void extractAudioArtworkUrl(file)
+      .then((artworkUrl) => {
+        if (artworkRequestRef.current !== artworkRequestId) {
+          if (artworkUrl) URL.revokeObjectURL(artworkUrl);
+          return;
+        }
+
+        artworkUrlRef.current = artworkUrl || '';
+        setState((prev) => ({
+          ...prev,
+          artworkUrl: artworkUrl || '',
+        }));
+      })
+      .catch(() => {
+        if (artworkRequestRef.current === artworkRequestId) {
+          setState((prev) => ({ ...prev, artworkUrl: '' }));
+        }
+      });
+
+    if (!canUseBackend) {
+      return { ok: true, localOnly: true };
+    }
+
+    try {
+      const uploaded = await uploadAudioFile(file, { projectId: state.projectId });
+      setState((prev) => ({
+        ...prev,
+        audioUrl: uploaded.audioUrl,
+        uploadStatus: 'uploaded',
+        error: '',
+      }));
+      return { ok: true, audioUrl: uploaded.audioUrl };
+    } catch (error) {
+      setState((prev) => ({
+        ...prev,
+        uploadStatus: 'failed',
+        error: error.message || 'Upload failed.',
+      }));
+      return { ok: false, error };
+    }
+  }, [state.projectId, state.projectIsDemo]);
+
+  const analyzeTrack = useCallback(async () => {
+    if (!state.projectId || state.projectIsDemo) {
+      const error = state.projectIsDemo
+        ? 'Demo projects cannot update the backend. Open an authenticated project first.'
+        : 'Add ?projectId=PROJECT_ID so analysis can update the backend project.';
+      setState((prev) => ({ ...prev, error }));
+      return { ok: false, error };
+    }
+
+    if (!state.audioUrl) {
+      const error = 'Wait for the audio upload to finish before analysis.';
+      setState((prev) => ({ ...prev, error }));
+      return { ok: false, error };
+    }
+
+    setState((prev) => ({
+      ...prev,
+      analysisStatus: 'analyzing',
+      error: '',
+    }));
+
+    try {
+      const data = await analyzeAudio({
+        projectId: state.projectId,
+        audioUrl: state.audioUrl,
+        audioDurationSeconds: state.duration || undefined,
+      });
+      const analysis = normalizeAnalysis(data);
+      setState((prev) => ({
+        ...prev,
+        analysis,
+        analysisStatus: 'ready',
+        duration: analysis.audio_duration_seconds || prev.duration,
+        error: '',
+      }));
+      return { ok: true, analysis };
+    } catch (error) {
+      setState((prev) => ({
+        ...prev,
+        analysisStatus: 'failed',
+        error: error.message || 'Analysis failed.',
+      }));
+      return { ok: false, error };
+    }
+  }, [state.audioUrl, state.duration, state.projectId, state.projectIsDemo]);
+
+  const selectScriptFile = useCallback(async (file) => {
+    const validationError = validateScriptFile(file);
+    if (validationError) {
+      setState((prev) => ({ ...prev, error: validationError }));
+      return { ok: false, error: validationError };
+    }
+    if (!state.projectId || state.projectIsDemo) {
+      const error = 'Open an authenticated project (?projectId=...) to save the script.';
+      setState((prev) => ({ ...prev, error }));
+      return { ok: false, error };
+    }
+
+    setState((prev) => ({ ...prev, scriptStatus: 'extracting', scriptFileName: file.name, error: '' }));
+    try {
+      const data = await extractScriptFile(file, {
+        projectId: state.projectId,
+        storyPrompt: state.script?.summary || '',
+        moodWords: state.script?.mood_keywords || [],
+      });
+      setState((prev) => ({
+        ...prev,
+        script: data.script || prev.script,
+        scriptStatus: 'ready',
+        scriptFileName: data.script?.file_name || file.name,
+        error: '',
+      }));
+      return { ok: true, script: data.script };
+    } catch (error) {
+      setState((prev) => ({ ...prev, scriptStatus: 'failed', error: error.message || 'Script extraction failed.' }));
+      return { ok: false, error };
+    }
+  }, [state.projectId, state.projectIsDemo, state.script]);
+
+  const generateScript = useCallback(async () => {
+    if (!state.projectId || state.projectIsDemo) {
+      const error = 'Open an authenticated project (?projectId=...) to generate the script.';
+      setState((prev) => ({ ...prev, error }));
+      return { ok: false, error };
+    }
+    const transcript = Array.isArray(state.analysis?.lyrics) ? state.analysis.lyrics : null;
+    const idea = state.script?.summary || state.analysis?.summary || '';
+    if (!transcript && !idea) {
+      const error = 'Analyse the track first so there are lyrics to generate from.';
+      setState((prev) => ({ ...prev, error }));
+      return { ok: false, error };
+    }
+
+    setState((prev) => ({ ...prev, scriptStatus: 'generating', error: '' }));
+    try {
+      const data = await generateScriptFromLyrics({ projectId: state.projectId, idea, transcript });
+      setState((prev) => ({
+        ...prev,
+        script: data.script || prev.script,
+        characters: Array.isArray(data.characters) && data.characters.length ? data.characters : prev.characters,
+        locations: Array.isArray(data.locations) && data.locations.length ? data.locations : prev.locations,
+        scriptStatus: 'ready',
+        error: '',
+      }));
+      return { ok: true, script: data.script };
+    } catch (error) {
+      setState((prev) => ({ ...prev, scriptStatus: 'failed', error: error.message || 'Script generation failed.' }));
+      return { ok: false, error };
+    }
+  }, [state.projectId, state.projectIsDemo, state.analysis, state.script]);
+
+  const projectLabel = state.projectIsDemo
+    ? `Demo ${state.projectId.replace(/^demo-/, '').slice(0, 8) || 'project'}`
+    : state.projectId
+    ? `Project ${state.projectId.slice(0, 8)}`
+    : 'No project connected';
+
+  return {
+    state,
+    projectLabel,
+    formattedDuration: formatDuration(state.analysis?.audio_duration_seconds || state.duration),
+    selectAudioFile,
+    analyzeTrack,
+    selectScriptFile,
+    generateScript,
+    hydrateProject,
+    setAudioDuration,
+    selectProject,
+  };
+}

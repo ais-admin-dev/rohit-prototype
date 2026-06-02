@@ -1,0 +1,157 @@
+/* ─────────────────────────────────────────────────────────────────
+   Brain hub — the start/orb screen once the track has been analysed.
+   The orb is the knowledge base; completed nodes and next-step options
+   orbit it as the workflow unlocks.
+   ───────────────────────────────────────────────────────────────── */
+
+/* hide the fresh-state cursor cue padding when in brain mode (no-op safeguard) */
+.screen-start.is-brain .cta-label { display: none; }
+
+/* ── Script node — persistent clickable cue above the orb ───────── */
+.brain-script {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%) translateY(-0.5rem);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: none;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+  z-index: 12;
+}
+.brain-script__card {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1.5rem;
+  border: 0.0625rem dashed rgba(239, 123, 65, 0.55);
+  border-radius: 0.625rem;
+  background: rgba(22, 18, 16, 0.82);
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+.brain-script:hover .brain-script__card {
+  transform: scale(1.05);
+  border-color: var(--jaffa-400);
+  background: rgba(40, 28, 22, 0.92);
+}
+.brain-script__connector {
+  display: flex;
+  justify-content: center;
+  margin-top: 0.1rem;
+}
+
+/* ── Completed nodes ────────────────────────────────────────────── */
+.brain-node {
+  position: absolute;
+  transform: translate(var(--brain-node-x, 0), var(--brain-node-y, 0)) scale(var(--brain-node-scale, 1));
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.7rem 1.1rem;
+  border-radius: 0.75rem;
+  background: rgba(22, 18, 16, 0.82);
+  border: 0.0625rem solid var(--jaffa-400);
+  color: var(--mine-100);
+  cursor: pointer;
+  white-space: nowrap;
+  z-index: 12;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+.brain-node:hover {
+  --brain-node-scale: 1.05;
+  box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.4);
+}
+.brain-node:active {
+  --brain-node-scale: 0.98;
+}
+.brain-node--audio {
+  top: 50%;
+  right: 100%;
+  margin-right: 2.5rem;
+  --brain-node-y: -50%;
+}
+.brain-node--script {
+  bottom: 100%;
+  left: 50%;
+  margin-bottom: 1.2rem;
+  --brain-node-x: -50%;
+}
+.brain-node__check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.15rem;
+  height: 1.15rem;
+  border-radius: 50%;
+  background: var(--jaffa-400);
+  color: var(--mine-900);
+  font-size: 0.7rem;
+  font-weight: 800;
+}
+.brain-node__label {
+  font-family: var(--font-accent);
+  font-size: 0.85rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+.brain-node__status {
+  font-family: var(--font-accent);
+  font-size: 0.58rem;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--jaffa-200);
+}
+
+/* ── Newly unlocked next-step nodes ────────────────────────────── */
+.brain-choice {
+  position: absolute;
+  left: 100%;
+  transform: translateY(-50%) scale(var(--brain-choice-scale, 1));
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.1rem;
+  min-width: 9.5rem;
+  margin-left: 2.25rem;
+  padding: 0.75rem 1rem;
+  background: rgba(22, 18, 16, 0.78);
+  border: 0.0625rem dashed rgba(239, 123, 65, 0.58);
+  border-radius: 0.75rem;
+  color: var(--mine-100);
+  cursor: pointer;
+  z-index: 12;
+  transition: transform 0.18s ease, background 0.18s ease, border-color 0.18s ease, box-shadow 0.18s ease;
+}
+.brain-choice:hover {
+  --brain-choice-scale: 1.05;
+  background: rgba(40, 28, 22, 0.92);
+  border-color: var(--jaffa-400);
+  box-shadow: 0 0.75rem 1.5rem rgba(0, 0, 0, 0.35);
+}
+.brain-choice:active {
+  --brain-choice-scale: 0.98;
+}
+.brain-choice--characters {
+  top: 37%;
+}
+.brain-choice--locations {
+  top: 63%;
+}
+.brain-choice__label {
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 800;
+}
+.brain-choice__status {
+  font-family: var(--font-accent);
+  font-size: 0.58rem;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--jaffa-200);
+}

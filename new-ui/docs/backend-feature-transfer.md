@@ -1,0 +1,76 @@
+# New UI Backend Feature Transfer
+
+Last updated: 2026-06-02
+
+For the permanent screen-by-screen checkbox tracker, use `new-ui/docs/old-ui-backend-feature-checklist.md`.
+
+## Runtime Boundary
+
+The new UI remains a separate Next.js app and talks to the backend app through `new-ui/src/app/api/backend/[...path]/route.js`.
+
+- New UI dev server: `http://localhost:3002`
+- Backend app dev server: `http://localhost:3000`
+- Backend origin env: `STUDIO_BACKEND_ORIGIN`
+- Optional bridge secret: `STUDIO_BACKEND_SHARED_SECRET`
+
+The bridge maps `new-ui /api/backend/<path>` to `backend /api/<path>`, and injects the shared secret server-side when configured.
+It forwards selected request headers (`Accept`, `Authorization`, and `Content-Type`) by default. Dashboard project routes also forward cookies so the new UI can import projects from the old backend session when both apps run on `localhost`. Other backend routes forward cookies only when `STUDIO_BACKEND_FORWARD_COOKIES=true`, which should be used only with a trusted backend origin.
+
+## Transferred Into The Current Screens
+
+| Feature | Old backend/source | New UI surface | Status | Notes |
+| --- | --- | --- | --- | --- |
+| Project dashboard library | `src/app/dashboard/page.js` plus copied `/api/dashboard/projects` routes | Dashboard | Transferred | The new dashboard boots first, imports the same authenticated projects from the old backend session, creates titled projects, deletes projects through the backend cleanup route, and falls back to local demo rows when auth is not connected. |
+| Audio upload to Supabase assets | `src/components/screens/UploadAudioScreen.js` plus new `src/app/api/studio/upload-audio/route.js` | Audio Upload | Transferred | Selecting or dropping an audio file uploads it through `/api/backend/studio/upload-audio`, updates `projects.audio_url`, and returns the public audio URL. |
+| Retained project audio and analysis | `src/app/api/dashboard/projects/[projectId]/route.js`, `projects.audio_url`, `project_state.analysis` | Dashboard -> Player/Analysis | Transferred | Opening a project now fetches the saved project row, restores `audio_url` and prior analysis, and routes to Player or Analysis instead of forcing another upload/analyse pass. |
+| Audio transcript and song analysis | `src/app/api/analyze/route.js` | Player -> Analysis | Transferred | The player calls `/api/backend/analyze` with `projectId`, `audioUrl`, and duration. The backend stores `project_state.analysis`; the new UI renders BPM, duration, lyric count, full lyrics, word-level timing, genre, mood, and summary. |
+| Script file extraction | `src/app/api/extract-script-file/route.js` plus new `src/app/api/studio/extract-script/route.js` | Script Upload | Transferred | Dropping a PDF/TXT/MD on the Script screen stores it in `assets/<projectId>/scripts/`, reuses the frozen extractor server-side, and persists `project_state.script` (raw text, summary, mood, visual notes, file metadata). |
+| Creative plan/script generation | `src/utils/geminiAgents.js` `generateScript` plus new `src/app/api/studio/generate-script/route.js` | Script Upload | Transferred | "Generate Script From Lyrics" sends the analysed lyrics; the backend runs `geminiAgent.generateScript` and persists `script` + `characters` + `locations` + `shot_list` into `project_state`. |
+| Script-derived character/location templates | `project_state.characters`, `project_state.locations`, `project_state.script.file_detected_entities` | Brain Hub, Characters, Locations | Transferred | After Script Analysis, the Brain Hub marks script done and unlocks floating Characters and Locations nodes. Those screens seed one draggable empty canvas template per extracted entity while full generation/library behavior remains pending. |
+| Separate backend runtime | Root Next backend and `python-service/` stay outside `new-ui` | API bridge | Transferred | The new UI forwards requests only. Backend secrets, model SDKs, Supabase admin, Stripe, and Python sidecar runtime stay in the backend app. |
+
+## Bridge-Ready But Not Yet Surfaced
+
+These backend routes can be reached through `/api/backend/...`, but the current new UI has no matching page/control yet.
+
+| Feature | Backend route(s) | Needs in new UI |
+| --- | --- | --- |
+| Auth/session UI for dashboard | `/api/dashboard/projects` | Sign-in/session screen or Supabase client session bridge |
+| Brain dump refinement | `/api/process-wardrobe-brain-dump` | Character/location/style brain-dump inputs |
+| Knowledge base build | `/api/build-knowledge-base` | KB status panel and rebuild trigger |
+| Character anchor/pose generation | `/api/generate-character-anchor`, `/api/generate-character-pose`, `/api/split-character-sheet` | Character generation controls and reference-sheet upload flow |
+| Location image/sheet generation | `/api/generate-location-image`, `/api/split-location-sheet` | Location generation controls and reference upload flow |
+| Style bible generation | `/api/generate-style-bible` | Style page or story/style side panel |
+| Wardrobe text/image generation | `/api/generate-wardrobe-outfit`, `/api/generate-wardrobe-image` | Wardrobe page with location and character context |
+| Shot list planning | `/api/generate-shot-list` | Shot plan page |
+| Shot image generation and prompt rewrite | `/api/generate-shot-image`, `/api/rewrite-shot-prompt` | Shots/storyboard page |
+| Shot video generation | `/api/generate-shot-video` | Clips page |
+| Final render/status | `/api/shotstack/render`, `/api/shotstack/render/[renderId]` | Editor/assembly page and Python sidecar |
+
+## Left Out For Now
+
+| Feature | Reason |
+| --- | --- |
+| Auth, signup, login, and profile UI | The dashboard can reuse the old backend localhost session, a bearer token, local storage token, or demo data, but the new UI still needs a real auth/session flow. |
+| Billing, credits, and Stripe checkout/webhook UI | There is no billing/account surface in the current dashboard/audio flow. Backend routes remain in the backend app. |
+| Character and location library persistence | The new UI now has seeded canvas templates, but old UI library import/save/update/delete and generation controls are not transferred yet. |
+| Python sidecar process management | The UI bridge does not start or package `python-service`; the backend app still owns `PYTHON_SERVICE_URL` and sidecar orchestration. |
+| Full project state navigation and StageRail parity | Current new UI routes cover Dashboard -> Start/Brain -> Audio -> Player -> Analysis -> Script -> Script Analysis -> Characters/Locations canvases. Later workflow steps need new screens before their backend features can be transferred cleanly. |
+
+## Local Test Recipe
+
+1. Start the backend app from the repo root with the usual backend env:
+   `npm run dev`
+2. Start the new UI:
+   `cd new-ui && npm run dev`
+3. Open the old dashboard once so the backend session is active:
+   `http://localhost:3000/dashboard`
+4. Open the new UI:
+   `http://localhost:3002`
+5. Open or create a project from the dashboard.
+6. Drop an audio file, wait for upload, then run analysis from the player screen.
+
+## Source Of Truth
+
+The screen-by-screen migration checklist lives in `new-ui/docs/old-ui-backend-feature-checklist.md`.
+The machine-readable feature catalog lives in `new-ui/src/lib/backendCatalog.js` and is exposed at `GET /api/backend/features`.

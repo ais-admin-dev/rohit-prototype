@@ -9,7 +9,7 @@ const STEPS = [
   { key: 'analysis', name: 'Audio Analysis', route: '/analysis', needs: 'analysis' },
   { key: 'script', name: 'Script Upload', route: '/script', needs: 'analysis' },
   { key: 'script-analysis', name: 'Script Analysis', route: '/script-analysis', needs: 'script' },
-  { key: 'brain', name: 'Brain Hub', route: '/', needs: 'script' },
+  { key: 'brain', name: 'Brain Hub', route: '/brain', needs: 'script' },
   { key: 'characters', name: 'Characters', route: '/characters', needs: 'script' },
   { key: 'locations', name: 'Locations', route: '/locations', needs: 'script' },
   { key: 'looks', name: 'Looks', pending: true },

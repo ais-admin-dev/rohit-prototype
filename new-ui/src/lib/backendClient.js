@@ -122,6 +122,77 @@ export async function generateScriptFromLyrics({ projectId, idea, transcript }) 
   return readJson(response);
 }
 
+// Save a character into project_state.characters. Pass `files` (reference or
+// wardrobe images, by `kind`) and/or `bio` (the description). Returns the
+// merged character + the full characters array.
+export async function saveCharacter({ projectId, name, bio, kind = "reference", files = [], removePath } = {}) {
+  const formData = new FormData();
+  formData.set("projectId", projectId);
+  formData.set("name", name);
+  if (bio != null) formData.set("bio", bio);
+  formData.set("kind", kind);
+  if (removePath) formData.set("removePath", removePath);
+  for (const file of files) formData.append("files", file);
+
+  const response = await fetch("/api/backend/studio/save-character", {
+    method: "POST",
+    body: formData,
+  });
+
+  return readJson(response);
+}
+
+// Placeholder credit economy (display only — the server is the source of truth).
+export const GENERATE_CHARACTER_COST = 20;
+export const GENERATE_LOCATION_COST = 20;
+
+export async function saveLocation({ projectId, name, bio, kind = "reference", files = [], removePath } = {}) {
+  const formData = new FormData();
+  formData.set("projectId", projectId);
+  formData.set("name", name);
+  if (bio != null) formData.set("bio", bio);
+  formData.set("kind", kind);
+  if (removePath) formData.set("removePath", removePath);
+  for (const file of files) formData.append("files", file);
+
+  const response = await fetch("/api/backend/studio/save-location", { method: "POST", body: formData });
+  return readJson(response);
+}
+
+// Reconcile a location template's reference + angle images into canonical spatial
+// data (a location prompt-lock) and write it into the knowledge base.
+export async function generateLocation({ projectId, locationName }) {
+  const response = await fetch("/api/backend/studio/generate-location", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ projectId, locationName }),
+  });
+  return readJson(response);
+}
+
+// Purify a linked character template into a canonical identity lock and write it
+// into the knowledge base. Costs placeholder credits (deducted server-side).
+export async function generateCharacter({ projectId, characterName }) {
+  const response = await fetch("/api/backend/studio/generate-character", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ projectId, characterName }),
+  });
+  return readJson(response);
+}
+
+// Translate the project's characters/locations/style into the knowledge base
+// (project_state.knowledge_base) via the frozen master KB agent.
+export async function buildKnowledgeBase(projectId) {
+  const response = await fetch("/api/backend/studio/build-knowledge-base", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ projectId }),
+  });
+
+  return readJson(response);
+}
+
 export function normalizeAnalysis(raw) {
   const analysis = raw?.analysis || raw || {};
   const lyrics = Array.isArray(analysis.lyrics)

@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import AnalysisLyricsPanel from '@/components/AnalysisLyricsPanel';
 import BrainHubScreen from '@/components/BrainHubScreen';
+import ShotsScreen from '@/components/ShotsScreen';
+import AgentCatIcon from '@/components/canvas/AgentCatIcon';
 import DashboardScreen from '@/components/DashboardScreen';
 import EntityCanvasScreen from '@/components/EntityCanvasScreen';
 import MusicPlayer from '@/components/MusicPlayer';
@@ -10,6 +12,7 @@ import ScriptAnalysisScreen from '@/components/ScriptAnalysisScreen';
 import ScriptUploadScreen from '@/components/ScriptUploadScreen';
 import WorkflowStepMenu from '@/components/WorkflowStepMenu';
 import { initCanvas } from '@/lib/canvasRouter';
+import { buildKnowledgeBase, saveCharacter, generateCharacter, GENERATE_CHARACTER_COST, saveLocation, generateLocation, GENERATE_LOCATION_COST } from '@/lib/backendClient';
 import { countTimedWords } from '@/lib/backendClient';
 import { scriptEntityNames } from '@/lib/scriptEntities';
 import { useStudioBackend } from '@/hooks/useStudioBackend';
@@ -27,6 +30,9 @@ export default function CanvasApp() {
     generateScript,
     setAudioDuration,
     selectProject,
+    updateCharacters,
+    updateLocations,
+    updateCredits,
   } = useStudioBackend();
   const backendHandlers = useRef({ selectAudioFile, analyzeTrack });
   const hasAutoOpenedProjectRef = useRef(false);
@@ -34,6 +40,23 @@ export default function CanvasApp() {
   useEffect(() => {
     backendHandlers.current = { selectAudioFile, analyzeTrack };
   }, [selectAudioFile, analyzeTrack]);
+
+  // Self-heal the brain hub: the rocket launch warps `.main` and shows a rocket
+  // overlay; if a launch is interrupted those inline styles can linger and leave
+  // the hub invisible/offset/unclickable. Whenever we land on /brain, strip them.
+  // (Lives here so it survives Fast Refresh even if the router module is stale.)
+  useEffect(() => {
+    const heal = () => {
+      const main = document.querySelector('.screen-start .main');
+      if (main) { main.style.transform = ''; main.style.opacity = ''; main.style.filter = ''; }
+      const rocket = document.getElementById('launch-rocket');
+      if (rocket) rocket.style.display = 'none';
+    };
+    const onRoute = (event) => { if (event.detail?.path === '/brain') requestAnimationFrame(heal); };
+    window.addEventListener('canvas:route-change', onRoute);
+    if (document.body.dataset.route === '/brain') heal();
+    return () => window.removeEventListener('canvas:route-change', onRoute);
+  }, []);
 
   useEffect(() => {
     const cleanup = initCanvas({
@@ -156,8 +179,7 @@ export default function CanvasApp() {
   const analysisMood = studio.analysis?.mood || 'Pending';
   const analysisGenre = studio.analysis?.genre || 'Pending';
   const analysisBpm = studio.analysis?.bpm || '—';
-  // Brain is "populated" once the track has been analysed — the start/orb screen
-  // then becomes the Brain hub (audio done + script option) instead of "click to start".
+  // Brain becomes the hub once audio analysis or script-derived entity work exists.
   const hasAnalysis = studio.analysisStatus === 'ready'
     || Boolean(studio.analysis && (studio.analysis.summary || studio.analysis.lyrics?.length));
   const isExtractingScript = studio.scriptStatus === 'extracting';
@@ -165,8 +187,71 @@ export default function CanvasApp() {
   const scriptBusy = isExtractingScript || isGeneratingScript;
   const hasScript = Boolean(studio.script);
   const hasLyrics = Boolean(studio.analysis?.lyrics?.length);
-  const characterNames = useMemo(() => scriptEntityNames(studio, 'characters'), [studio]);
-  const locationNames = useMemo(() => scriptEntityNames(studio, 'locations'), [studio]);
+  const savedCharacters = useMemo(() => (Array.isArray(studio.characters) ? studio.characters : []), [studio.characters]);
+  const characterNames = useMemo(() => {
+    const scriptNames = scriptEntityNames(studio, 'characters');
+    const savedNames = savedCharacters.map((c) => c?.name).filter(Boolean);
+    return Array.from(new Set([...scriptNames, ...savedNames]));
+  }, [studio, savedCharacters]);
+  const savedLocations = useMemo(() => (Array.isArray(studio.locations) ? studio.locations : []), [studio.locations]);
+  const locationNames = useMemo(() => {
+    const scriptNames = scriptEntityNames(studio, 'locations');
+    const savedNames = savedLocations.map((l) => l?.name).filter(Boolean);
+    return Array.from(new Set([...scriptNames, ...savedNames]));
+  }, [studio, savedLocations]);
+  const hasScriptFlow = hasScript || characterNames.length > 0 || locationNames.length > 0;
+
+  // Shots are "ready" once at least one character AND one location have been
+  // generated (their canonical lock is in the knowledge base). Otherwise the
+  // rocket still launches, but the cat warns first.
+  const shotsReady = savedCharacters.some((c) => c?.generated) && savedLocations.some((l) => l?.generated);
+
+  // Automatic, debounced knowledge-base build after character edits. The server
+  // route also enforces its own cooldown, so rapid edits never spam the agent.
+  const kbTimerRef = useRef(null);
+  const scheduleKnowledgeBuild = useCallback(() => {
+    if (!studio.projectId || studio.projectIsDemo) return;
+    if (kbTimerRef.current) clearTimeout(kbTimerRef.current);
+    kbTimerRef.current = setTimeout(() => {
+      buildKnowledgeBase(studio.projectId).catch(() => {});
+    }, 6000);
+  }, [studio.projectId, studio.projectIsDemo]);
+
+  const handleSaveCharacter = useCallback(async (payload) => {
+    const res = await saveCharacter({ projectId: studio.projectId, ...payload });
+    if (Array.isArray(res?.characters)) updateCharacters(res.characters);
+    scheduleKnowledgeBuild();
+    return res;
+  }, [studio.projectId, scheduleKnowledgeBuild, updateCharacters]);
+
+  // "Generate Character" on a card: purify the linked template into a canonical
+  // identity lock + feed the knowledge base. Costs placeholder credits.
+  const handleGenerateCharacter = useCallback(async (characterName) => {
+    if (!studio.projectId || studio.projectIsDemo) {
+      throw new Error('Open a saved project to generate characters.');
+    }
+    const res = await generateCharacter({ projectId: studio.projectId, characterName });
+    if (Array.isArray(res?.characters)) updateCharacters(res.characters);
+    if (Number.isFinite(res?.credits)) updateCredits(res.credits);
+    return res;
+  }, [studio.projectId, studio.projectIsDemo, updateCharacters, updateCredits]);
+
+  const handleSaveLocation = useCallback(async (payload) => {
+    const res = await saveLocation({ projectId: studio.projectId, ...payload });
+    if (Array.isArray(res?.locations)) updateLocations(res.locations);
+    scheduleKnowledgeBuild();
+    return res;
+  }, [studio.projectId, scheduleKnowledgeBuild, updateLocations]);
+
+  const handleGenerateLocation = useCallback(async (locationName) => {
+    if (!studio.projectId || studio.projectIsDemo) {
+      throw new Error('Open a saved project to generate locations.');
+    }
+    const res = await generateLocation({ projectId: studio.projectId, locationName });
+    if (Array.isArray(res?.locations)) updateLocations(res.locations);
+    if (Number.isFinite(res?.credits)) updateCredits(res.credits);
+    return res;
+  }, [studio.projectId, studio.projectIsDemo, updateLocations, updateCredits]);
 
   const goToScriptAnalysis = useCallback(() => navigateCanvas('/script-analysis'), [navigateCanvas]);
   const handleScriptFile = useCallback((file) => selectScriptFile(file), [selectScriptFile]);
@@ -175,9 +260,9 @@ export default function CanvasApp() {
   // Tell the router the brain is populated so the orb stops being the upload CTA.
   useEffect(() => {
     if (typeof document === 'undefined') return;
-    if (hasAnalysis) document.body.dataset.brainReady = '1';
+    if (hasAnalysis || hasScriptFlow) document.body.dataset.brainReady = '1';
     else delete document.body.dataset.brainReady;
-  }, [hasAnalysis]);
+  }, [hasAnalysis, hasScriptFlow]);
 
   return (
     <>
@@ -229,6 +314,15 @@ export default function CanvasApp() {
         </div>
       </div>
 
+      {/* ── Launch rocket overlay (cat boards the rocket → warp to shots) ── */}
+      <div id="launch-rocket" className="launch-rocket" aria-hidden="true">
+        <div className="launch-rocket__craft">
+          <img src="/rocket.png" alt="" className="launch-rocket__img" />
+          <span className="launch-rocket__cat"><AgentCatIcon /></span>
+          <span className="launch-rocket__flame" aria-hidden="true" />
+        </div>
+      </div>
+
       {/* ── Project Dashboard screen ── */}
       <main className="screen screen-dashboard is-active" data-route="/dashboard">
         <DashboardScreen onOpenProject={handleOpenProject} />
@@ -236,7 +330,8 @@ export default function CanvasApp() {
 
       <BrainHubScreen
         hasAnalysis={hasAnalysis}
-        hasScript={hasScript}
+        hasScript={hasScriptFlow}
+        shotsReady={shotsReady}
         onNavigate={navigateCanvas}
       />
 
@@ -288,7 +383,7 @@ export default function CanvasApp() {
 
       <ScriptAnalysisScreen
         onEditScript={() => navigateCanvas('/script')}
-        onNext={() => navigateCanvas('/')}
+        onNext={() => navigateCanvas('/brain')}
         studio={studio}
       />
 
@@ -308,21 +403,35 @@ export default function CanvasApp() {
 
       <EntityCanvasScreen
         emptyLabel="No character templates yet"
+        entities={savedCharacters}
         entityType="characters"
         names={characterNames}
-        onBack={() => navigateCanvas('/')}
+        onBack={() => navigateCanvas('/brain')}
+        onSaveEntity={handleSaveCharacter}
+        onGenerateEntity={handleGenerateCharacter}
+        credits={studio.credits}
+        generateCost={GENERATE_CHARACTER_COST}
+        projectId={studio.projectId}
         route="/characters"
         title="CHARACTER BRAIN DUMP"
       />
 
       <EntityCanvasScreen
         emptyLabel="No location templates yet"
+        entities={savedLocations}
         entityType="locations"
         names={locationNames}
-        onBack={() => navigateCanvas('/')}
+        onBack={() => navigateCanvas('/brain')}
+        onSaveEntity={handleSaveLocation}
+        onGenerateEntity={handleGenerateLocation}
+        credits={studio.credits}
+        generateCost={GENERATE_LOCATION_COST}
+        projectId={studio.projectId}
         route="/locations"
         title="LOCATION BRAIN DUMP"
       />
+
+      <ShotsScreen onBack={() => navigateCanvas('/')} />
 
       {/* ── Audio Player screen (pre-analyse) ── */}
       <div className="screen screen-player" data-route="/player">

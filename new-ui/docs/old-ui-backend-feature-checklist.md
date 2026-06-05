@@ -121,12 +121,14 @@ Old source: `src/components/screens/CharactersScreen.js`
 - [ ] Save a project character into `characters_library`.
 - [ ] Update saved global character metadata.
 - [ ] Delete saved global characters.
-- [ ] Upload character reference images to Supabase `assets`.
+- [x] Upload character reference images to Supabase `assets`. (Template reference dropzone → `studio/save-character`.)
+- [x] Upload character wardrobe images to Supabase `assets`. (Template wardrobe dropzone → `studio/save-character`.)
+- [x] Edit + persist character description/bio into `project_state.characters`. (Template bio editor → `studio/save-character`.)
 - [ ] Upload character sheet images to Supabase `assets`.
 - [ ] Generate character anchor images through `/api/generate-character-anchor`.
 - [ ] Generate character pose/reference sheets through `/api/generate-character-pose`.
 - [ ] Queue character generation for one, many, or all characters.
-- [ ] Persist character image URLs, storage paths, prompts, and generation status into `project_state`.
+- [x] Persist character image URLs and storage paths into `project_state`. (Reference + wardrobe stored as `{url,path}` on the character.)
 - [ ] Persist character completion/approval state.
 
 ## Screen 5: Locations / Sets
@@ -234,10 +236,10 @@ Old source: `src/components/screens/AssembleScreen.js`
 
 Old sources: `src/app/create/[projectId]/page.js`, `src/components/KnowledgeBaseStatus.js`, `src/app/api/build-knowledge-base/route.js`
 
-- [ ] Build knowledge base through `/api/build-knowledge-base`.
-- [ ] Persist `project_state.knowledge_base`.
+- [x] Build knowledge base through `/api/build-knowledge-base`. (Reused via the `studio/build-knowledge-base` bridge route.)
+- [x] Persist `project_state.knowledge_base`. (Frozen route persists; the bridge loads the latest `project_state` first.)
 - [ ] Show knowledge-base readiness/staleness status.
-- [ ] Rebuild knowledge base manually from supported screens.
+- [x] Rebuild knowledge base manually from supported screens. ("→ Knowledge" button on each character template.)
 - [ ] Rebuild knowledge base automatically after characters, locations, wardrobe, script, analysis, or style-bible data changes.
 - [ ] Pass knowledge-base context into shot list, shot image, shot video, and prompt rewrite flows.
 

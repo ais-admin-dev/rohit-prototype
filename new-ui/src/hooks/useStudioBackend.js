@@ -35,6 +35,7 @@ const initialState = () => {
     scriptFileName: '',
     characters: [],
     locations: [],
+    credits: 100,
     error: '',
   };
 };
@@ -87,6 +88,7 @@ function retainedProjectState(project = {}, summary = {}, options = {}) {
     scriptFileName: hasScript ? (scriptState.file_name || '') : '',
     characters: Array.isArray(projectState.characters) ? projectState.characters : [],
     locations: Array.isArray(projectState.locations) ? projectState.locations : [],
+    credits: Number.isFinite(projectState.studio_credits) ? projectState.studio_credits : 100,
   };
 }
 
@@ -206,6 +208,25 @@ export function useStudioBackend() {
 
     return nextProjectId;
   }, [hydrateProject]);
+
+  const updateCharacters = useCallback((characters) => {
+    if (!Array.isArray(characters)) return;
+    setState((prev) => ({
+      ...prev,
+      characters,
+      error: '',
+    }));
+  }, []);
+
+  const updateLocations = useCallback((locations) => {
+    if (!Array.isArray(locations)) return;
+    setState((prev) => ({ ...prev, locations, error: '' }));
+  }, []);
+
+  const updateCredits = useCallback((credits) => {
+    if (!Number.isFinite(credits)) return;
+    setState((prev) => ({ ...prev, credits }));
+  }, []);
 
   const selectAudioFile = useCallback(async (file) => {
     const validationError = validateAudioFile(file);
@@ -413,6 +434,9 @@ export function useStudioBackend() {
     selectScriptFile,
     generateScript,
     hydrateProject,
+    updateCharacters,
+    updateLocations,
+    updateCredits,
     setAudioDuration,
     selectProject,
   };

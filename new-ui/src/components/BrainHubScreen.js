@@ -1,11 +1,26 @@
+import { useEffect, useState } from 'react';
 import { DotLottieReact } from '@lottiefiles/dotlottie-react';
+import AgentCatIcon from '@/components/canvas/AgentCatIcon';
 
-export default function BrainHubScreen({ hasAnalysis, hasScript, onNavigate }) {
+export default function BrainHubScreen({ hasAnalysis, hasScript, shotsReady = false, onNavigate }) {
+  const isBrainReady = hasAnalysis || hasScript;
+  const showShots = hasAnalysis && hasScript;
+  // Two-click gate: if characters/locations aren't ready, the first click is
+  // denied with a cat warning; a second click launches anyway.
+  const [warned, setWarned] = useState(false);
+  useEffect(() => { if (shotsReady) setWarned(false); }, [shotsReady]);
+
+  const handleShots = () => {
+    if (!shotsReady && !warned) { setWarned(true); return; }
+    setWarned(false);
+    onNavigate('/shots');
+  };
+
   return (
-    <main className={`screen screen-start${hasAnalysis ? ' is-brain' : ''}`} data-route="/">
+    <main className={`screen screen-start${isBrainReady ? ' is-brain' : ''}`} data-route="/brain">
       <div className="main">
         <div className="orb-wrap">
-          {!hasAnalysis && (
+          {!isBrainReady && (
             <div className="orb-popup" aria-hidden="true">
               <div className="popup-card">
                 <span className="popup-label">audio</span>
@@ -21,17 +36,19 @@ export default function BrainHubScreen({ hasAnalysis, hasScript, onNavigate }) {
 
           <div className="orb-slot" data-orb-slot />
 
-          {hasAnalysis && (
+          {isBrainReady && (
             <>
-              <button
-                type="button"
-                className="brain-node brain-node--audio"
-                onClick={() => onNavigate('/analysis')}
-              >
-                <span className="brain-node__check" aria-hidden="true">✓</span>
-                <span className="brain-node__label">audio</span>
-                <span className="brain-node__status">done</span>
-              </button>
+              {hasAnalysis && (
+                <button
+                  type="button"
+                  className="brain-node brain-node--audio"
+                  onClick={() => onNavigate('/analysis')}
+                >
+                  <span className="brain-node__check" aria-hidden="true">✓</span>
+                  <span className="brain-node__label">audio</span>
+                  <span className="brain-node__status">done</span>
+                </button>
+              )}
 
               {!hasScript ? (
                 <button
@@ -80,11 +97,35 @@ export default function BrainHubScreen({ hasAnalysis, hasScript, onNavigate }) {
                   </button>
                 </>
               )}
+
+              {showShots && (
+                <div className="brain-shots-wrap">
+                  <button
+                    type="button"
+                    className={`brain-shots${shotsReady ? ' is-ready' : ''}`}
+                    onClick={handleShots}
+                  >
+                    <img src="/rocket.png" alt="" className="brain-shots__icon" />
+                    <span className="brain-shots__label">Shots</span>
+                    <span className="brain-shots__status">{shotsReady ? 'launch' : 'next'}</span>
+                  </button>
+
+                  {warned && !shotsReady && (
+                    <div className="brain-shots__warning" role="alert">
+                      <span className="brain-shots__cat"><AgentCatIcon /></span>
+                      <div className="brain-shots__warning-body">
+                        <strong>Hold on —</strong> your characters or locations aren&apos;t generated yet.
+                        Shots come out best once they are. Click again to launch anyway.
+                      </div>
+                    </div>
+                  )}
+                </div>
+              )}
             </>
           )}
         </div>
 
-        {!hasAnalysis && (
+        {!isBrainReady && (
           <div className="cta-label" data-anim>
             <span className="cta-cursor" aria-hidden="true">
               <DotLottieReact src="/mouse-animation-warm.lottie" autoplay loop className="cta-lottie" />

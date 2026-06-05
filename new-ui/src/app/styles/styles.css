@@ -9,7 +9,10 @@
 @import url('script-analysis.css');
 @import url('entity.css');
 @import url('entity-canvas.css');
+@import url('entity-selection.css');
+@import url('entity-agent.css');
 @import url('workflow-menu.css');
+@import url('shots.css');
 
 /* ─── Tokens ─────────────────────────────────────────────────── */
 :root {

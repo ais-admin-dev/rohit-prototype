@@ -74,7 +74,7 @@ A standalone Next.js app separate from the backend/root app, used to build and v
 - `new-ui/src/components/BrainHubScreen.js` — Brain/orb hub that marks audio/script done and unlocks next-step floating nodes.
 - `new-ui/src/components/DashboardScreen.js` — Project library UI for list/create/delete, with demo-mode fallback until auth is native.
 - `new-ui/src/components/EntityCanvasScreen.js` — Shared character/location infinite canvas screen, seeded from retained script/project entities into draggable empty templates.
-- `new-ui/src/hooks/useInfiniteEntityCanvas.js` — Pan/zoom/drag/history/minimap hook for entity canvases.
+- `new-ui/src/hooks/useInfiniteEntityCanvas.js` — Pan/zoom/drag/box-select/history/minimap hook for entity canvases.
 - `new-ui/src/components/ScriptUploadScreen.js` — Script upload surface with generate-from-lyrics, explicit Analyse Script, and return-state Next actions.
 - `new-ui/src/components/ScriptAnalysisScreen.js` — Script analysis surface showing the full script, truncated scene/section cards, and extracted character/location names.
 - `new-ui/src/components/WorkflowStepMenu.js` — Hamburger dropdown that imports old UI workflow step semantics and maps available steps to new UI canvas routes.
@@ -110,6 +110,9 @@ cd new-ui && npm run dev   # new UI on http://localhost:3002
 Set `STUDIO_BACKEND_ORIGIN` in `new-ui/.env.local` when the backend app is not on `http://localhost:3000`. Current transferred backend features are project dashboard list/create/delete/detail (`/api/dashboard/projects`, `/api/dashboard/projects/[projectId]`), audio upload (`/api/studio/upload-audio`), retained audio/analysis hydration, and audio analysis (`/api/analyze`). The dashboard boots first and imports existing projects by forwarding the old backend localhost session cookie for dashboard routes; bearer token query/local storage/env remains available until a native auth/session surface exists.
 
 ## Change Log
+- 2026-06-05: Added mouse-first box selection to the new UI entity canvases. Quick empty-canvas drag still pans, press-hold drag draws a marquee selection, Shift/Alt drag forces marquee selection, selected groups can be moved together, and Delete/Backspace removes selected nodes.
+- 2026-06-05: Made `/brain` the canonical new UI Brain Hub route while preserving `/` as a legacy alias, and allowed retained script-derived character/location state to keep the Brain Hub populated when returning from entity canvases.
+- 2026-06-03: Tightened character canvas state reconciliation so retained reference/wardrobe images from `project_state.characters` sync into templates after project hydration or route returns, and character saves immediately refresh the new UI studio character slice.
 - 2026-06-02: Replaced character/location name-preview screens with reusable infinite canvases. Each canvas seeds one empty draggable template per extracted script entity, supports pan/zoom, undo/redo, fit view, minimap, zoom controls, and an add-template bottom action pill.
 - 2026-06-02: Updated Brain Hub progression after Script Analysis. Once `project_state.script` exists, the Brain Hub marks script done, unlocks floating Characters and Locations nodes, and routes to entity canvases backed by retained project/script entities.
 - 2026-06-02: Fixed the new UI `/script` route so cat-upload screens reveal their `[data-anim]` action bubbles on direct load and animated entry; uploaded scripts now expose Analyse Script / Next instead of looking like a dead end.

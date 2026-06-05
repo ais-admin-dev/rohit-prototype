@@ -19,7 +19,7 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
   const orbBtn = orb?.querySelector('.orb-btn');
   const screens = [...document.querySelectorAll('.screen')];
   const DASHBOARD = '/dashboard';
-  const START = '/';
+  const START = '/brain';
   const HOME = DASHBOARD;
 
   const ENTER_DUR = 520, EXIT_DUR = 300, STAGGER = 70, ENTER_LEAD = 130;
@@ -42,6 +42,7 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
     '/script-analysis': 'script-analysis',
     '/characters': 'characters',
     '/locations': 'locations',
+    '/shots': 'shots',
   };
   const SEGMENT_ROUTE = {
     audio: '/audio',
@@ -51,7 +52,8 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
     'script-analysis': '/script-analysis',
     characters: '/characters',
     locations: '/locations',
-    brain: '/',
+    shots: '/shots',
+    brain: START,
   };
   const KNOWN_SEGMENTS = new Set([
     'dashboard',
@@ -64,6 +66,7 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
     'script-analysis',
     'characters',
     'locations',
+    'shots',
   ]);
 
   // The projectId comes from (in order): CanvasApp's body dataset, the path's first
@@ -75,7 +78,12 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
     return new URLSearchParams(location.search).get('projectId') || '';
   }
 
+  function normalizeRoute(path) {
+    return path === '/' ? START : path;
+  }
+
   function urlForRoute(path) {
+    path = normalizeRoute(path);
     const pid = getProjectId();
     if (path === DASHBOARD) return '/dashboard';
     if (path === START) return pid ? `/${pid}/brain` : '/';
@@ -91,11 +99,13 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
     if (KNOWN_SEGMENTS.has(segs[0])) return SEGMENT_ROUTE[segs[0]] || START; // legacy /audio
     const screen = segs[1];                                   // segs[0] is the projectId
     if (screen && SEGMENT_ROUTE[screen]) return SEGMENT_ROUTE[screen];
-    return START;                                             // /<projectId> → start (orb)
+    return START;                                             // /<projectId> → brain hub
   }
 
   const screenFor = (path) => (
-    screens.find((s) => s.dataset.route === path)
+    screens.find((s) => s.dataset.route === normalizeRoute(path))
+    || (path === START ? screens.find((s) => s.dataset.route === '/') : null)
+    || screens.find((s) => s.dataset.route === path)
     || screens.find((s) => s.dataset.route === HOME)
     || screens[0]
   );
@@ -166,6 +176,27 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
     if (leavingScreen) leavingScreen.classList.remove('is-leaving');
   }
 
+  // The rocket launch warps the brain hub's `.main` and shows a full-screen rocket
+  // overlay; both are normally cleared by the launch timeline's onComplete. If a
+  // launch is interrupted (rapid nav, router re-init) that never runs and the brain
+  // is left scaled/transparent/offset — so reset both defensively on every other
+  // transition. This keeps the main hub clean and clickable no matter what.
+  function resetLaunchArtifacts() {
+    const rocket = document.getElementById('launch-rocket');
+    const brainMain = screenFor(START)?.querySelector('.main');
+    if (gsapReady) {
+      if (rocket) gsap.set(rocket, { display: 'none', autoAlpha: 0 });
+      if (brainMain) gsap.set(brainMain, { clearProps: 'transform,opacity,filter' });
+    } else {
+      if (rocket) rocket.style.display = 'none';
+      if (brainMain) {
+        brainMain.style.transform = '';
+        brainMain.style.opacity = '';
+        brainMain.style.filter = '';
+      }
+    }
+  }
+
   function buildForwardTL(screenEl, target) {
     setCatState(screenEl, 'closed');
     const p = catParts(screenEl) || {};
@@ -230,6 +261,13 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
   }
 
   function runTransition(path, animate) {
+    // Any time we're not launching, make sure a previous (possibly interrupted)
+    // launch left nothing behind: kill its timeline and reset the brain + rocket.
+    if (path !== '/shots') {
+      if (activeTL) { activeTL.kill(); activeTL = null; }
+      resetLaunchArtifacts();
+    }
+
     // Dashboard: no orb on the library surface; keep it parked for a clean start.
     if (path === DASHBOARD) {
       if (activeTL) activeTL.kill();
@@ -301,6 +339,53 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
       return;
     }
 
+    // Shots: rocket launch — the cat boards the rocket, the brain warps into the
+    // distance, and the infinite shots canvas zooms in from far away.
+    if (path === '/shots') {
+      if (activeTL) activeTL.kill();
+      const shotsScreen = screenFor('/shots');
+      const shotsCanvas = shotsScreen?.querySelector('.shots-canvas');
+      const brainMain = screenFor(START)?.querySelector('.main');
+      const rocket = document.getElementById('launch-rocket');
+      const craft = rocket?.querySelector('.launch-rocket__craft');
+
+      animateScreen(shotsScreen, 'in');
+
+      const fancy = gsapReady && !reduceMotion && rocket && craft && brainMain
+        && leavingScreen?.dataset.route === '/brain';
+
+      if (!fancy) {
+        if (gsapReady) gsap.set(orb, { autoAlpha: 0 }); else orb.style.opacity = '0';
+        dropLeaving();
+        return;
+      }
+
+      if (gsapReady) gsap.set(orb, { autoAlpha: 0 });
+      gsap.set(rocket, { display: 'grid', autoAlpha: 1 });
+      gsap.set(craft, { scale: 0.32, yPercent: 12, autoAlpha: 0, rotation: 0 });
+      gsap.set(shotsCanvas, { transformOrigin: '50% 50%', scale: 1.35, autoAlpha: 0 });
+
+      activeTL = gsap.timeline({
+        onComplete: () => {
+          gsap.set(rocket, { display: 'none' });
+          gsap.set(craft, { clearProps: 'all' });
+          if (brainMain) gsap.set(brainMain, { clearProps: 'transform,opacity,filter' });
+          gsap.set(shotsCanvas, { clearProps: 'transform,opacity' });
+          dropLeaving();
+        },
+      });
+      // Cat boards + the rocket charges with a little shake.
+      activeTL.to(craft, { scale: 0.72, yPercent: 4, autoAlpha: 1, duration: 0.42, ease: 'back.out(1.7)' });
+      activeTL.to(craft, { x: '+=0.5rem', duration: 0.05, repeat: 5, yoyo: true, ease: 'none' }, '>-0.05');
+      // Liftoff: brain warps into the distance, rocket zooms up and away.
+      activeTL.to(brainMain, { scale: 1.8, autoAlpha: 0, filter: 'blur(12px)', duration: 0.8, ease: 'power2.in' }, '>');
+      activeTL.to(craft, { yPercent: -160, scale: 1.5, duration: 0.85, ease: 'power2.in' }, '<');
+      // The infinite shots canvas arrives from far away.
+      activeTL.to(shotsCanvas, { scale: 1, autoAlpha: 1, duration: 0.7, ease: 'power2.out' }, '<0.28');
+      activeTL.to(craft, { autoAlpha: 0, duration: 0.2 }, '>-0.25');
+      return;
+    }
+
     // Analysis and name-detail screens: no orb — hide it and build the panels in.
     if (path === '/analysis' || path === '/script-analysis' || path === '/characters' || path === '/locations') {
       if (activeTL) activeTL.kill();
@@ -362,10 +447,11 @@ export function initCanvas({ onAudioFileSelected, onAnalyzeRequested } = {}) {
   }
 
   function navigate(path) {
+    path = normalizeRoute(path);
     if (path === currentPath) return;
-    // No-op if the target screen isn't built yet (e.g. /brain) — avoids the
+    // No-op if the target screen isn't built yet — avoids the
     // screenFor() fallback jumping to the wrong screen. Auto-works once added.
-    if (!screens.some((s) => s.dataset.route === path)) return;
+    if (!screens.some((s) => s.dataset.route === path || (path === START && s.dataset.route === '/'))) return;
     currentPath = path;
     const url = urlForRoute(path);
     if (url !== location.pathname) history.pushState({}, '', url);

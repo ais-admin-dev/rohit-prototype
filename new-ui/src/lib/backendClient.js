@@ -11,6 +11,7 @@ const KNOWN_SCREEN_SEGMENTS = new Set([
   "script-analysis",
   "characters",
   "locations",
+  "shots",
   "start",
   "brain",
 ]);
@@ -122,6 +123,16 @@ export async function generateScriptFromLyrics({ projectId, idea, transcript }) 
   return readJson(response);
 }
 
+export async function saveScriptAnalysis({ projectId, scenes }) {
+  const response = await fetch("/api/backend/studio/save-script-analysis", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ projectId, scenes }),
+  });
+
+  return readJson(response);
+}
+
 // Save a character into project_state.characters. Pass `files` (reference or
 // wardrobe images, by `kind`) and/or `bio` (the description). Returns the
 // merged character + the full characters array.
@@ -156,6 +167,36 @@ export async function saveLocation({ projectId, name, bio, kind = "reference", f
   for (const file of files) formData.append("files", file);
 
   const response = await fetch("/api/backend/studio/save-location", { method: "POST", body: formData });
+  return readJson(response);
+}
+
+export async function saveWardrobe({
+  projectId,
+  characterName,
+  locationName,
+  characterId,
+  locationId,
+  outfitName,
+  description,
+  files = [],
+  removePath,
+} = {}) {
+  const formData = new FormData();
+  formData.set("projectId", projectId);
+  formData.set("characterName", characterName);
+  formData.set("locationName", locationName);
+  if (characterId) formData.set("characterId", characterId);
+  if (locationId) formData.set("locationId", locationId);
+  if (outfitName != null) formData.set("outfitName", outfitName);
+  if (description != null) formData.set("description", description);
+  if (removePath) formData.set("removePath", removePath);
+  for (const file of files) formData.append("files", file);
+
+  const response = await fetch("/api/backend/studio/save-wardrobe", {
+    method: "POST",
+    body: formData,
+  });
+
   return readJson(response);
 }
 

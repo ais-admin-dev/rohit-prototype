@@ -1,3 +1,6 @@
+'use client';
+
+import { useEffect, useMemo, useState } from 'react';
 import { scriptEntityNames } from '@/lib/scriptEntities';
 
 function truncate(value, length = 160) {
@@ -15,6 +18,20 @@ function sceneSummary(scene) {
     || scene?.summary
     || ''
   );
+}
+
+function makeScene(scene, index) {
+  const visual = sceneSummary(scene) || String(scene || '').trim();
+  return {
+    ...(typeof scene === 'object' && scene ? scene : {}),
+    id: scene?.id || scene?.scene_id || `scene-${index + 1}`,
+    visual,
+  };
+}
+
+function sceneSeed(scriptScenes, fallbackSections) {
+  const source = scriptScenes.length ? scriptScenes : fallbackSections;
+  return source.map(makeScene).filter((scene) => scene.visual);
 }
 
 function ScriptCat() {
@@ -37,7 +54,7 @@ function ScriptCat() {
   );
 }
 
-export default function ScriptAnalysisScreen({ studio, onEditScript, onNext }) {
+export default function ScriptAnalysisScreen({ studio, onEditScript, onNext, onSaveScenes }) {
   const scriptObj = studio.script || {};
   const wholeScript = scriptObj.raw_text || scriptObj.storyline || scriptObj.summary || '';
   const scriptScenes = Array.isArray(scriptObj.scenes) ? scriptObj.scenes : [];
@@ -46,6 +63,81 @@ export default function ScriptAnalysisScreen({ studio, onEditScript, onNext }) {
     : [];
   const scriptCharacters = scriptEntityNames(studio, 'characters');
   const scriptLocations = scriptEntityNames(studio, 'locations');
+  const seed = useMemo(() => sceneSeed(scriptScenes, fallbackSections), [scriptScenes, fallbackSections]);
+  const seedSig = useMemo(() => seed.map((scene) => `${scene.id}:${scene.visual}`).join('|'), [seed]);
+  const [draftScenes, setDraftScenes] = useState(seed);
+  const [dirty, setDirty] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [status, setStatus] = useState('');
+  const [dragIndex, setDragIndex] = useState(-1);
+
+  useEffect(() => {
+    setDraftScenes(seed);
+    setDirty(false);
+    setStatus('');
+  }, [seedSig]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const markScenes = (updater) => {
+    setDraftScenes((prev) => updater(prev));
+    setDirty(true);
+    setStatus('');
+  };
+
+  const updateScene = (index, value) => {
+    markScenes((prev) => prev.map((scene, i) => (i === index ? { ...scene, visual: value } : scene)));
+  };
+
+  const insertScene = (index) => {
+    markScenes((prev) => {
+      const next = [...prev];
+      next.splice(index + 1, 0, { id: `user-scene-${Date.now()}`, visual: '' });
+      return next;
+    });
+  };
+
+  const removeScene = (index) => {
+    markScenes((prev) => prev.filter((_, i) => i !== index));
+  };
+
+  const moveScene = (from, to) => {
+    if (from === to || from < 0 || to < 0) return;
+    markScenes((prev) => {
+      const next = [...prev];
+      const [item] = next.splice(from, 1);
+      next.splice(to, 0, item);
+      return next;
+    });
+  };
+
+  const saveScenes = async () => {
+    const scenes = draftScenes.map((scene) => ({ ...scene, visual: String(scene.visual || '').trim() })).filter((scene) => scene.visual);
+    if (!scenes.length) {
+      setStatus('Add at least one scene');
+      return false;
+    }
+    if (!onSaveScenes) return true;
+    setBusy(true);
+    setStatus('');
+    try {
+      await onSaveScenes(scenes);
+      setDirty(false);
+      setStatus('Scenes saved');
+      return true;
+    } catch (error) {
+      setStatus(error.message || 'Save failed');
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleNext = async () => {
+    if (dirty) {
+      const ok = await saveScenes();
+      if (!ok) return;
+    }
+    onNext?.();
+  };
 
   return (
     <div className="screen screen-script-analysis" data-route="/script-analysis">
@@ -56,9 +148,11 @@ export default function ScriptAnalysisScreen({ studio, onEditScript, onNext }) {
           <ScriptCat />
           <div className="analysis-actions">
             <button className="aa-btn" type="button" onClick={onEditScript}>Edit Script</button>
-            <button className="aa-btn aa-btn--next" type="button" onClick={onNext}>Next</button>
+            <button className="aa-btn" type="button" disabled={busy || !dirty} onClick={saveScenes}>Save Scenes</button>
+            <button className="aa-btn aa-btn--next" type="button" disabled={busy} onClick={handleNext}>Next</button>
           </div>
         </div>
+        {status && <div className="sa-status" data-anim>{status}</div>}
 
         <div className="sa-grid">
           <div className="aa-panel sa-col sa-col--script" data-anim>
@@ -76,21 +170,31 @@ export default function ScriptAnalysisScreen({ studio, onEditScript, onNext }) {
               <span>{scriptScenes.length || fallbackSections.length || 0}</span>
             </div>
             <div className="sa-scroll">
-              {scriptScenes.length ? (
-                scriptScenes.map((scene, index) => (
-                  <div className="sa-scene" key={index}>
+              {draftScenes.length ? (
+                draftScenes.map((scene, index) => (
+                  <div
+                    className="sa-scene sa-scene--editable"
+                    draggable
+                    key={scene.id || index}
+                    onDragStart={() => setDragIndex(index)}
+                    onDragOver={(event) => event.preventDefault()}
+                    onDrop={(event) => { event.preventDefault(); moveScene(dragIndex, index); setDragIndex(-1); }}
+                  >
                     <div className="sa-scene__meta">
                       <span>Scene {index + 1}</span>
                       {Number.isFinite(Number(scene.start)) && <span>{Math.round(Number(scene.start))}s</span>}
                     </div>
-                    <div className="sa-scene__text">{sceneSummary(scene)}</div>
-                  </div>
-                ))
-              ) : fallbackSections.length ? (
-                fallbackSections.map((section, index) => (
-                  <div className="sa-scene" key={index}>
-                    <div className="sa-scene__meta"><span>Section {index + 1}</span></div>
-                    <div className="sa-scene__text">{truncate(section)}</div>
+                    <textarea
+                      className="sa-scene__input"
+                      value={scene.visual || ''}
+                      onChange={(event) => updateScene(index, event.target.value)}
+                    />
+                    <div className="sa-scene__tools">
+                      <button type="button" onClick={() => insertScene(index)}>Insert After</button>
+                      <button type="button" disabled={index === 0} onClick={() => moveScene(index, index - 1)}>Up</button>
+                      <button type="button" disabled={index === draftScenes.length - 1} onClick={() => moveScene(index, index + 1)}>Down</button>
+                      <button type="button" onClick={() => removeScene(index)}>Remove</button>
+                    </div>
                   </div>
                 ))
               ) : (

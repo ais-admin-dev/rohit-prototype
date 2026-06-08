@@ -1,6 +1,6 @@
 # Old UI Backend Feature Checklist
 
-Last updated: 2026-06-02
+Last updated: 2026-06-08
 
 This is the durable migration checklist for backend behavior from the old UI into `new-ui`.
 Use it when adding each new screen: tick only after the new UI has an actual screen/control wired to the backend behavior and the behavior has been cross-checked in code.
@@ -9,17 +9,18 @@ Scope note: this tracks backend features and persisted state. Pure layout, anima
 
 ## Current New UI Coverage
 
-Current new UI screens: Dashboard, Start/Brain Hub, Audio Upload, Player, Analysis, Script Upload, Script Analysis, Characters canvas, Locations canvas.
+Current new UI screens: Dashboard, Start/Brain Hub, Audio Upload, Player, Analysis, Script Upload, Script Analysis, Characters canvas, Locations canvas, Shots canvas.
 
 Implemented backend coverage today:
 - Dashboard project import/list/create/open/delete.
 - Audio upload to Supabase-backed project assets through the separate backend.
 - Saved project audio and prior analysis hydrate when reopening a project.
 - Audio analysis through the separate backend, with retained full transcript and word timing rendered in the new UI.
-- Script upload/extraction, script generation from lyrics, script analysis preview, and extracted character/location names seeded into draggable empty canvas templates.
+- Script upload/extraction, script generation from lyrics, editable script scene analysis, and extracted character/location names seeded into draggable empty canvas templates.
+- Character/location save + generation bridges, wardrobe-by-location persistence inside character templates, explicit draft shot-plan upload/paste/generation, and selected-shot editing on the Shots canvas.
 
 Not yet implemented:
-- Native auth, profile, billing, full create-flow project loader, full Brain Dump refinement, Cast generation, Location generation, Wardrobe, Shot Plan, Shots, Clips, Editor, and shared knowledge-base controls.
+- Native auth, profile, billing, full Brain Dump refinement/style-bible screen, global libraries, wardrobe generation, shot image/video generation, Clips, Editor, and full shared knowledge-base status controls.
 
 ## Cross-Check Sources
 
@@ -61,13 +62,13 @@ Old source: `src/app/create/[projectId]/page.js`
 
 - [x] Carry selected project id from dashboard or `?projectId=` into the current new UI flow.
 - [x] Load the full project row by id for dashboard opens and direct `?projectId=` hydration.
-- [ ] Load and expose `projects.project_state` to all new UI workflow screens.
+- [x] Load and expose `projects.project_state` to all new UI workflow screens.
 - [ ] Load authenticated profile data for credits/user context.
 - [ ] Persist generic `project_state` updates from screens.
 - [ ] Persist `current_step` progression.
 - [ ] Persist the active screen in local storage for workflow resume.
 - [ ] Rehydrate old workflow state into the new UI after refresh.
-- [ ] Schedule background knowledge-base rebuilds when key project data changes.
+- [x] Schedule background knowledge-base rebuilds after supported character/location/wardrobe saves.
 - [ ] Propagate project-level save/loading/error state through the workflow shell.
 
 ## Screen 1: Home / Landing
@@ -104,6 +105,8 @@ Old source: `src/components/screens/BrainDumpScreen.js`
 - [x] Generate creative plan/script through `/api/generate-script` logic. (`geminiAgent.generateScript` reused by `studio/generate-script`.)
 - [x] Seed creative plan generation from audio transcript/lyrics. ("Generate Script From Lyrics" passes `analysis.lyrics`.)
 - [x] Preserve uploaded/raw script metadata when generated plan data is merged. (Both routes merge into existing `project_state.script`.)
+- [x] Persist editable high-level script scenes into `project_state.script.scenes`. (`studio/save-script-analysis`.)
+- [x] Keep generated shot ideas as draft script context instead of auto-promoting them into `project_state.shot_list`.
 - [ ] Upload character reference images to Supabase `assets`.
 - [ ] Upload location reference images to Supabase `assets`.
 - [ ] Process wardrobe/location/style brain dump through `/api/process-wardrobe-brain-dump`.
@@ -141,55 +144,56 @@ Old source: `src/components/screens/LocationsScreen.js`
 - [ ] Save a project location into `locations_library`.
 - [ ] Update saved global location metadata.
 - [ ] Delete saved global locations.
-- [ ] Upload location references to Supabase `assets`.
+- [x] Upload location references to Supabase `assets`.
 - [ ] Upload generated location sheets to Supabase `assets`.
 - [ ] Split uploaded/generated location sheets through `/api/split-location-sheet`.
 - [ ] Generate location images/sheets through `/api/generate-location-image`.
 - [ ] Regenerate/refine individual location crops.
 - [ ] Queue location generation for one, many, or all locations.
-- [ ] Persist location URLs, storage paths, prompts, and generation status into `project_state`.
+- [x] Persist location URLs, storage paths, prompts, and generation status into `project_state`.
 - [ ] Persist location completion/approval state.
 
 ## Screen 6: Wardrobe
 
 Old source: `src/components/screens/WardrobeScreen.js`
 
-- [ ] Load project characters from `project_state`.
-- [ ] Load project locations from `project_state`.
+- [x] Load project characters from `project_state`.
+- [x] Load project locations from `project_state`.
 - [ ] Load global `characters_library` entries for wardrobe context.
 - [ ] Load global `locations_library` entries for wardrobe context.
-- [ ] Build and persist the character-by-location wardrobe matrix.
+- [x] Build and persist the character-by-location wardrobe matrix.
 - [ ] Generate outfit text through `/api/generate-wardrobe-outfit`.
 - [ ] Generate outfit images through `/api/generate-wardrobe-image`.
 - [ ] Queue wardrobe generation per outfit, per location, or for all missing outfits.
-- [ ] Upload wardrobe reference/outfit images to Supabase `assets`.
-- [ ] Persist outfit prompt, image URL, storage path, and generation metadata into `project_state`.
+- [x] Upload wardrobe reference/outfit images to Supabase `assets`.
+- [x] Persist outfit prompt, image URL, and storage path into `project_state`.
 - [ ] Persist wardrobe approval/completion state.
 
 ## Screen 7: Shot Plan
 
 Old source: `src/components/screens/GenerateShotListScreen.js`
 
-- [ ] Generate shot list through `/api/generate-shot-list`.
-- [ ] Send script, analysis, cast, locations, wardrobe, and style context to the shot-list backend.
-- [ ] Parse and preview uploaded shot-list files.
-- [ ] Persist manually entered shot lists into `project_state.shot_list`.
-- [ ] Persist generated shot lists into `project_state.shot_list`.
-- [ ] Persist `project_state.shot_list_meta`.
+- [x] Generate shot list through `/api/generate-shot-list`.
+- [x] Send script, analysis, cast, locations, wardrobe, and style context to the shot-list backend.
+- [x] Parse and preview uploaded shot-list files. (JSON/TXT supported; PDF parsing still pending.)
+- [x] Persist manually entered shot lists into `project_state.shot_list`.
+- [x] Persist generated shot lists into `project_state.shot_list`.
+- [x] Persist `project_state.shot_list_meta`.
 - [ ] Approve shot list and advance workflow state.
-- [ ] Surface backend generation errors and retry state.
+- [x] Surface backend generation errors and retry state.
 
 ## Screen 8: Shots / Storyboard
 
 Old source: `src/components/screens/ShotListScreen.js`
 
-- [ ] Load and normalize approved `project_state.shot_list`.
+- [x] Load and normalize draft `project_state.shot_list`.
 - [ ] Add, edit, delete, duplicate, and reorder shots with persistence.
 - [ ] Generate an image for a single shot through `/api/generate-shot-image`.
 - [ ] Generate images for all or remaining shots through `/api/generate-shot-image`.
 - [ ] Persist shot image URL, storage path, prompt, model, and generation status.
 - [ ] Persist per-shot errors and retry state.
-- [ ] Preserve shot duration and timing metadata.
+- [x] Edit selected shot title/prompt/duration with persistence.
+- [x] Preserve shot duration and timing metadata.
 - [ ] Persist storyboard/image approval state.
 
 ## Legacy Frames Screen
@@ -240,8 +244,9 @@ Old sources: `src/app/create/[projectId]/page.js`, `src/components/KnowledgeBase
 - [x] Persist `project_state.knowledge_base`. (Frozen route persists; the bridge loads the latest `project_state` first.)
 - [ ] Show knowledge-base readiness/staleness status.
 - [x] Rebuild knowledge base manually from supported screens. ("→ Knowledge" button on each character template.)
-- [ ] Rebuild knowledge base automatically after characters, locations, wardrobe, script, analysis, or style-bible data changes.
-- [ ] Pass knowledge-base context into shot list, shot image, shot video, and prompt rewrite flows.
+- [ ] Rebuild knowledge base automatically after every old-flow trigger (script, analysis, and style-bible triggers still pending).
+- [x] Pass knowledge-base context into shot list generation.
+- [ ] Pass knowledge-base context into shot image, shot video, and prompt rewrite flows from the new UI.
 
 ## Billing
 

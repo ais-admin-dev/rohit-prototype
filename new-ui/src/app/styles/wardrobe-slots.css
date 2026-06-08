@@ -1,0 +1,185 @@
+.wardrobe-slots {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  padding: 0.5rem;
+  border: 0.0625rem dashed rgba(243, 239, 236, 0.1);
+  border-radius: 0.75rem;
+  background: #25211f;
+  overflow: hidden;
+}
+
+.wardrobe-slots--empty {
+  align-items: center;
+  justify-content: center;
+  color: var(--mine-300);
+  font-family: var(--font-accent);
+  font-size: 0.62rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+}
+
+.wardrobe-slots__grid {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.55rem;
+  overflow: auto;
+  padding-right: 0.2rem;
+}
+
+.wardrobe-slot {
+  min-height: 7.8rem;
+  display: flex;
+  flex-direction: column;
+  border: 0.0625rem solid rgba(243, 239, 236, 0.1);
+  border-radius: 0.55rem;
+  background: rgba(15, 12, 10, 0.24);
+  overflow: hidden;
+}
+
+.wardrobe-slot__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.55rem;
+  border-bottom: 0.0625rem solid rgba(243, 239, 236, 0.08);
+}
+
+.wardrobe-slot__head span {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--mine-100);
+  font-family: var(--font-accent);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.wardrobe-slot__head button {
+  border: 0.0625rem solid rgba(239, 123, 65, 0.32);
+  border-radius: 0.35rem;
+  background: rgba(239, 123, 65, 0.1);
+  color: var(--jaffa-200);
+  cursor: pointer;
+  font-family: var(--font-accent);
+  font-size: 0.5rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  padding: 0.22rem 0.42rem;
+  text-transform: uppercase;
+}
+
+.wardrobe-slot__head button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+.wardrobe-slot__body {
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-rows: auto 1fr;
+  gap: 0.4rem;
+  padding: 0.45rem;
+}
+
+.wardrobe-slot__drop {
+  position: relative;
+  grid-row: 1 / span 2;
+  display: grid;
+  min-height: 5rem;
+  place-items: center;
+  border: 0.0625rem dashed rgba(239, 123, 65, 0.3);
+  border-radius: 0.45rem;
+  color: var(--mine-300);
+  cursor: pointer;
+  font-family: var(--font-accent);
+  font-size: 0.52rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-align: center;
+  text-transform: uppercase;
+  overflow: hidden;
+}
+
+.wardrobe-slot__drop input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.wardrobe-slot__thumbs {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  gap: 0.35rem;
+  overflow: auto;
+  padding: 0.35rem;
+}
+
+.wardrobe-slot__thumb {
+  position: relative;
+  flex: 0 0 3.6rem;
+  overflow: hidden;
+  border-radius: 0.35rem;
+  background: rgba(0, 0, 0, 0.22);
+}
+
+.wardrobe-slot__thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.wardrobe-slot__thumb button {
+  position: absolute;
+  top: 0.18rem;
+  right: 0.18rem;
+  width: 1rem;
+  height: 1rem;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(15, 11, 9, 0.86);
+  color: var(--mine-100);
+  cursor: pointer;
+  font-size: 0.62rem;
+  line-height: 1;
+}
+
+.wardrobe-slot__input,
+.wardrobe-slot__textarea {
+  min-width: 0;
+  border: 0.0625rem solid rgba(243, 239, 236, 0.1);
+  border-radius: 0.4rem;
+  background: rgba(0, 0, 0, 0.16);
+  color: var(--mine-100);
+  font-family: var(--font-body);
+  font-size: 0.72rem;
+  padding: 0.4rem;
+}
+
+.wardrobe-slot__textarea {
+  min-height: 3.3rem;
+  resize: none;
+}
+
+.wardrobe-slots__status {
+  color: var(--jaffa-200);
+  font-family: var(--font-accent);
+  font-size: 0.56rem;
+  font-weight: 900;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { mediaKey, normalizeName, referenceSlot, rotateItems, stop } from './entityConfig';
+import WardrobeLocationSlots from './WardrobeLocationSlots';
 
 /* Functional template shared by Characters and Locations:
    ┌──────────────────────┬───────────────────┐
@@ -15,6 +16,7 @@ export default function EntityTemplate({
   template, entity, projectId, config,
   onSave, onRename, onPointerDown, onDelete, onFocus, onWireDrag,
   selected, showToolbar = selected, showPort, pushY = 0, viewportScale = 1,
+  locations = [], wardrobe = [], onSaveWardrobe,
 }) {
   const secondaryField = config.secondaryField;
   const secondaryKind = config.secondaryKind;
@@ -240,33 +242,43 @@ export default function EntityTemplate({
       </div>
 
       <section className="entity-template__panel entity-template__panel--wardrobe">
-        <h2>{config.secondaryLabel}</h2>
-        <label
-          className={`entity-drop entity-drop--strip${secondary.length ? ' entity-drop--has-media' : ''}`}
-          onDragOver={handleDragOver}
-          onDrop={(event) => handleDrop(event, secondaryKind)}
-          onPointerDown={stop}
-        >
-          <input
-            type="file" accept="image/*" multiple className="entity-drop__input"
-            disabled={busy === secondaryKind}
-            onChange={(event) => { handleFiles(event.target.files, secondaryKind); event.target.value = ''; }}
+        <h2>{secondaryKind === 'wardrobe' && onSaveWardrobe ? 'Wardrobe By Location' : config.secondaryLabel}</h2>
+        {secondaryKind === 'wardrobe' && onSaveWardrobe ? (
+          <WardrobeLocationSlots
+            characterId={entity?.id}
+            characterName={name.trim()}
+            locations={locations}
+            wardrobe={wardrobe}
+            onSaveWardrobe={onSaveWardrobe}
           />
-          {secondary.length ? (
-            <span className="entity-thumbs entity-thumbs--strip" onWheel={handleStripWheel}>
-              {secondary.slice(0, 8).map((img, i) => (
-                <span className="entity-thumb-wrap entity-thumb-wrap--wide" key={img.path || img.url || i}>
-                  <img src={img.url} alt="" className="entity-thumb entity-thumb--wide" />
-                  <button type="button" className="entity-thumb-del" aria-label="Remove image"
-                    disabled={busy === secondaryKind} onPointerDown={stop}
-                    onClick={(event) => { event.preventDefault(); event.stopPropagation(); removeImage(img, secondaryKind); }}>×</button>
-                </span>
-              ))}
-            </span>
-          ) : (
-            <span className="entity-drop__hint">{busy === secondaryKind ? 'Uploading…' : config.secondaryHint}</span>
-          )}
-        </label>
+        ) : (
+          <label
+            className={`entity-drop entity-drop--strip${secondary.length ? ' entity-drop--has-media' : ''}`}
+            onDragOver={handleDragOver}
+            onDrop={(event) => handleDrop(event, secondaryKind)}
+            onPointerDown={stop}
+          >
+            <input
+              type="file" accept="image/*" multiple className="entity-drop__input"
+              disabled={busy === secondaryKind}
+              onChange={(event) => { handleFiles(event.target.files, secondaryKind); event.target.value = ''; }}
+            />
+            {secondary.length ? (
+              <span className="entity-thumbs entity-thumbs--strip" onWheel={handleStripWheel}>
+                {secondary.slice(0, 8).map((img, i) => (
+                  <span className="entity-thumb-wrap entity-thumb-wrap--wide" key={img.path || img.url || i}>
+                    <img src={img.url} alt="" className="entity-thumb entity-thumb--wide" />
+                    <button type="button" className="entity-thumb-del" aria-label="Remove image"
+                      disabled={busy === secondaryKind} onPointerDown={stop}
+                      onClick={(event) => { event.preventDefault(); event.stopPropagation(); removeImage(img, secondaryKind); }}>×</button>
+                  </span>
+                ))}
+              </span>
+            ) : (
+              <span className="entity-drop__hint">{busy === secondaryKind ? 'Uploading…' : config.secondaryHint}</span>
+            )}
+          </label>
+        )}
       </section>
 
       {status && (

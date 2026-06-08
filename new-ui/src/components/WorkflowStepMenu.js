@@ -12,9 +12,7 @@ const STEPS = [
   { key: 'brain', name: 'Brain Hub', route: '/brain', needs: 'script' },
   { key: 'characters', name: 'Characters', route: '/characters', needs: 'script' },
   { key: 'locations', name: 'Locations', route: '/locations', needs: 'script' },
-  { key: 'looks', name: 'Looks', pending: true },
-  { key: 'plan', name: 'Shot Plan', pending: true },
-  { key: 'shots', name: 'Shots', pending: true },
+  { key: 'shots', name: 'Shots', route: '/shots', needs: 'script' },
   { key: 'clips', name: 'Clips', pending: true },
   { key: 'editor', name: 'Editor', pending: true },
 ];
@@ -24,6 +22,7 @@ function canOpenStep(step, studio) {
   if (step.needs === 'audio') return Boolean(studio.previewUrl || studio.audioUrl);
   if (step.needs === 'analysis') return studio.analysisStatus === 'ready' || Boolean(studio.analysis);
   if (step.needs === 'script') return Boolean(studio.script);
+  if (step.needs === 'locations') return Boolean(studio.script && studio.locations?.length);
   return true;
 }
 
@@ -32,6 +31,7 @@ function stepReason(step, studio) {
   if (step.needs === 'audio' && !canOpenStep(step, studio)) return 'Needs audio';
   if (step.needs === 'analysis' && !canOpenStep(step, studio)) return 'Needs analysis';
   if (step.needs === 'script' && !canOpenStep(step, studio)) return 'Needs script';
+  if (step.needs === 'locations' && !canOpenStep(step, studio)) return 'Needs locations';
   return 'Ready';
 }
 

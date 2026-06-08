@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useRef } from 'react';
 import AnalysisLyricsPanel from '@/components/AnalysisLyricsPanel';
 import BrainHubScreen from '@/components/BrainHubScreen';
+import CanvasToolsPill from '@/components/CanvasToolsPill';
 import ShotsScreen from '@/components/ShotsScreen';
 import AgentCatIcon from '@/components/canvas/AgentCatIcon';
 import DashboardScreen from '@/components/DashboardScreen';
@@ -12,7 +13,17 @@ import ScriptAnalysisScreen from '@/components/ScriptAnalysisScreen';
 import ScriptUploadScreen from '@/components/ScriptUploadScreen';
 import WorkflowStepMenu from '@/components/WorkflowStepMenu';
 import { initCanvas } from '@/lib/canvasRouter';
-import { buildKnowledgeBase, saveCharacter, generateCharacter, GENERATE_CHARACTER_COST, saveLocation, generateLocation, GENERATE_LOCATION_COST } from '@/lib/backendClient';
+import {
+  buildKnowledgeBase,
+  saveCharacter,
+  generateCharacter,
+  GENERATE_CHARACTER_COST,
+  saveLocation,
+  generateLocation,
+  GENERATE_LOCATION_COST,
+  saveScriptAnalysis,
+  saveWardrobe,
+} from '@/lib/backendClient';
 import { countTimedWords } from '@/lib/backendClient';
 import { scriptEntityNames } from '@/lib/scriptEntities';
 import { useStudioBackend } from '@/hooks/useStudioBackend';
@@ -32,6 +43,10 @@ export default function CanvasApp() {
     selectProject,
     updateCharacters,
     updateLocations,
+    updateWardrobe,
+    updateScript,
+    updateShotPlan,
+    updateKnowledgeBase,
     updateCredits,
   } = useStudioBackend();
   const backendHandlers = useRef({ selectAudioFile, analyzeTrack });
@@ -218,6 +233,22 @@ export default function CanvasApp() {
     }, 6000);
   }, [studio.projectId, studio.projectIsDemo]);
 
+  const handleBuildKnowledgeBase = useCallback(async () => {
+    if (!studio.projectId || studio.projectIsDemo) return null;
+    const res = await buildKnowledgeBase(studio.projectId);
+    if (res?.knowledge_base) updateKnowledgeBase(res.knowledge_base);
+    return res?.knowledge_base || null;
+  }, [studio.projectId, studio.projectIsDemo, updateKnowledgeBase]);
+
+  const handleSaveScriptScenes = useCallback(async (scenes) => {
+    if (!studio.projectId || studio.projectIsDemo) {
+      throw new Error('Open a saved project to save script scenes.');
+    }
+    const res = await saveScriptAnalysis({ projectId: studio.projectId, scenes });
+    if (res?.script) updateScript(res.script);
+    return res;
+  }, [studio.projectId, studio.projectIsDemo, updateScript]);
+
   const handleSaveCharacter = useCallback(async (payload) => {
     const res = await saveCharacter({ projectId: studio.projectId, ...payload });
     if (Array.isArray(res?.characters)) updateCharacters(res.characters);
@@ -243,6 +274,16 @@ export default function CanvasApp() {
     scheduleKnowledgeBuild();
     return res;
   }, [studio.projectId, scheduleKnowledgeBuild, updateLocations]);
+
+  const handleSaveWardrobe = useCallback(async (payload) => {
+    if (!studio.projectId || studio.projectIsDemo) {
+      throw new Error('Open a saved project to save wardrobe.');
+    }
+    const res = await saveWardrobe({ projectId: studio.projectId, ...payload });
+    if (Array.isArray(res?.wardrobe)) updateWardrobe(res.wardrobe);
+    scheduleKnowledgeBuild();
+    return res;
+  }, [studio.projectId, studio.projectIsDemo, scheduleKnowledgeBuild, updateWardrobe]);
 
   const handleGenerateLocation = useCallback(async (locationName) => {
     if (!studio.projectId || studio.projectIsDemo) {
@@ -272,43 +313,7 @@ export default function CanvasApp() {
       <WorkflowStepMenu studio={studio} />
 
       {/* ── Tools pill (middle-left) ── */}
-      <div className="pill pill-tools">
-        <button className="tool-btn" aria-label="Undo" onClick={() => dispatchCanvasTool('undo')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M9 14 4 9l5-5" /><path d="M4 9h9.5a5.5 5.5 0 0 1 0 11H11" />
-          </svg>
-        </button>
-        <button className="tool-btn" aria-label="Redo" onClick={() => dispatchCanvasTool('redo')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M13 14l5-5-5-5" /><path d="M18 9H8.5a5.5 5.5 0 0 0 0 11H11" />
-          </svg>
-        </button>
-        <button className="tool-btn" aria-label="Fit view" onClick={() => dispatchCanvasTool('fit')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5" />
-          </svg>
-        </button>
-        <button className="tool-btn" aria-label="Rearrange canvas" onClick={() => dispatchCanvasTool('rearrange')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M4 5h5v5H4zM13 5h5v5h-5zM4 14h5v3H4zM13 14h5v3h-5z" /><path d="M9 7.5h4M9 15.5h4" />
-          </svg>
-        </button>
-        <button className="tool-btn" aria-label="Toggle minimap" onClick={() => dispatchCanvasTool('minimap')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75">
-            <circle cx="13.5" cy="9.5" r="5.5" /><circle cx="8.5" cy="13.5" r="4" />
-          </svg>
-        </button>
-        <button className="tool-btn" aria-label="Zoom in" onClick={() => dispatchCanvasTool('zoom-in')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-            <circle cx="10" cy="10" r="6.5" /><path d="M15 15L19.5 19.5M10 7v6M7 10h6" />
-          </svg>
-        </button>
-        <button className="tool-btn" aria-label="Zoom out" onClick={() => dispatchCanvasTool('zoom-out')} type="button">
-          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round">
-            <circle cx="10" cy="10" r="6.5" /><path d="M15 15L19.5 19.5M7 10h6" />
-          </svg>
-        </button>
-      </div>
+      <CanvasToolsPill onTool={dispatchCanvasTool} />
 
       {/* ── Shared orb ── */}
       <div id="orb-stage">
@@ -390,6 +395,7 @@ export default function CanvasApp() {
       <ScriptAnalysisScreen
         onEditScript={() => navigateCanvas('/script')}
         onNext={() => navigateCanvas('/brain')}
+        onSaveScenes={handleSaveScriptScenes}
         studio={studio}
       />
 
@@ -411,15 +417,18 @@ export default function CanvasApp() {
         emptyLabel="No character templates yet"
         entities={savedCharacters}
         entityType="characters"
+        locations={savedLocations}
         names={characterNames}
         onBack={() => navigateCanvas('/brain')}
         onSaveEntity={handleSaveCharacter}
+        onSaveWardrobe={handleSaveWardrobe}
         onGenerateEntity={handleGenerateCharacter}
         credits={studio.credits}
         generateCost={GENERATE_CHARACTER_COST}
         projectId={studio.projectId}
         route="/characters"
         title="CHARACTER BRAIN DUMP"
+        wardrobe={studio.wardrobe || []}
       />
 
       <EntityCanvasScreen
@@ -440,8 +449,12 @@ export default function CanvasApp() {
       <ShotsScreen
         scenes={studio.script?.scenes || []}
         shotList={studio.shotList || []}
+        shotListMeta={studio.shotListMeta}
         projectId={studio.projectId}
-        onBack={() => navigateCanvas('/')}
+        projectState={studio.projectState}
+        onBack={() => navigateCanvas('/brain')}
+        onBuildKnowledgeBase={handleBuildKnowledgeBase}
+        onShotPlanSaved={updateShotPlan}
       />
 
       {/* ── Audio Player screen (pre-analyse) ── */}

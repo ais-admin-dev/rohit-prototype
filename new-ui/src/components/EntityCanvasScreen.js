@@ -88,13 +88,17 @@ export default function EntityCanvasScreen({
   onBack,
   onSaveEntity,
   onGenerateEntity,
+  onSaveWardrobe,
   credits,
+  canvasProjectId,
   generateCost = 0,
+  locations = [],
   projectId,
   route,
   title,
+  wardrobe = [],
 }) {
-  const canvas = useInfiniteEntityCanvas({ entityType, names, projectId, route });
+  const canvas = useInfiniteEntityCanvas({ entityType, names, projectId: canvasProjectId || projectId, route });
   const config = entityConfig(entityType);
   const entityByName = new Map((entities || []).map((entity) => [normalizeName(entity?.name), entity]));
   const isDemo = !projectId || String(projectId).startsWith('demo-');
@@ -336,6 +340,9 @@ export default function EntityCanvasScreen({
                 showPort={showTemplatePort(node.id)}
                 pushY={getPushOffset(node)}
                 viewportScale={canvas.viewport.scale}
+                locations={locations}
+                wardrobe={wardrobe}
+                onSaveWardrobe={onSaveWardrobe}
                 onSave={onSaveEntity}
                 onRename={(name) => canvas.patchNode(node.id, { sourceName: name })}
                 onPointerDown={canvas.startNodeDrag}

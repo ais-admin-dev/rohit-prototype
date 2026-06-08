@@ -183,7 +183,7 @@ export function useShotsCanvas({ scenes = [], shotList = [], projectId, route = 
 
   const scenesSig = useMemo(() => scenes.map((s) => sceneSummary(s)).join('|'), [scenes]);
   const shotsSig = useMemo(
-    () => (Array.isArray(shotList) ? shotList.map((s) => s?.id || s?.n || '').join('|') : ''),
+    () => (Array.isArray(shotList) ? shotList.map((s) => [s?.id, s?.n, s?.p, s?.duration, s?.image_url].join(':')).join('|') : ''),
     [shotList],
   );
 

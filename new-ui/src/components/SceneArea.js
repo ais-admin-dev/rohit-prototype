@@ -18,6 +18,8 @@ export default function SceneArea({
   onPointerDown,
   onDurationChange,
   onShotSelect,
+  onShotUpdate,
+  savingShotId,
   selectedShotId,
   timeline,
 }) {
@@ -65,6 +67,8 @@ export default function SceneArea({
               index={i}
               selected={selected}
               onSelect={selectShot}
+              onUpdate={onShotUpdate}
+              saving={savingShotId === shot?.id}
               timeline={selected ? timeline : null}
             />
           );

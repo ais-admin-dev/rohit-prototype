@@ -11,8 +11,11 @@
 @import url('entity-canvas.css');
 @import url('entity-selection.css');
 @import url('entity-agent.css');
+@import url('wardrobe-slots.css');
 @import url('workflow-menu.css');
+@import url('shot-plan-gate.css');
 @import url('shots.css');
+@import url('shot-edit.css');
 
 /* ─── Tokens ─────────────────────────────────────────────────── */
 :root {

@@ -35,7 +35,11 @@ const initialState = () => {
     scriptFileName: '',
     characters: [],
     locations: [],
+    wardrobe: [],
     shotList: [],
+    shotListMeta: null,
+    knowledgeBase: null,
+    projectState: null,
     credits: 100,
     error: '',
   };
@@ -89,8 +93,19 @@ function retainedProjectState(project = {}, summary = {}, options = {}) {
     scriptFileName: hasScript ? (scriptState.file_name || '') : '',
     characters: Array.isArray(projectState.characters) ? projectState.characters : [],
     locations: Array.isArray(projectState.locations) ? projectState.locations : [],
+    wardrobe: Array.isArray(projectState.wardrobe) ? projectState.wardrobe : [],
     shotList: Array.isArray(projectState.shot_list) ? projectState.shot_list : [],
+    shotListMeta: projectState.shot_list_meta || null,
+    knowledgeBase: projectState.knowledge_base || null,
+    projectState,
     credits: Number.isFinite(projectState.studio_credits) ? projectState.studio_credits : 100,
+  };
+}
+
+function mergeProjectState(prev, patch) {
+  return {
+    ...(prev.projectState || {}),
+    ...patch,
   };
 }
 
@@ -183,17 +198,18 @@ export function useStudioBackend() {
   const selectProject = useCallback((projectId, options = {}) => {
     const nextProjectId = String(projectId || '').trim();
     const audioUrl = options.audioUrl && !options.isDemo ? String(options.audioUrl) : '';
-    const retained = options.project && !options.isDemo
-      ? retainedProjectState(options.project, options.summary, options)
-      : {
-          audioUrl,
-          previewUrl: audioUrl,
-          fileName: audioUrl ? (options.audioName || 'Project audio') : '',
-          duration: 0,
-          analysis: null,
-          analysisStatus: 'idle',
-          uploadStatus: audioUrl ? 'uploaded' : 'idle',
-        };
+      const retained = options.project && !options.isDemo
+        ? retainedProjectState(options.project, options.summary, options)
+        : {
+            audioUrl,
+            previewUrl: audioUrl,
+            fileName: audioUrl ? (options.audioName || 'Project audio') : '',
+            duration: 0,
+            analysis: null,
+            analysisStatus: 'idle',
+            uploadStatus: audioUrl ? 'uploaded' : 'idle',
+            projectState: null,
+          };
 
     setState((prev) => ({
       ...prev,
@@ -216,13 +232,64 @@ export function useStudioBackend() {
     setState((prev) => ({
       ...prev,
       characters,
+      projectState: mergeProjectState(prev, { characters }),
       error: '',
     }));
   }, []);
 
   const updateLocations = useCallback((locations) => {
     if (!Array.isArray(locations)) return;
-    setState((prev) => ({ ...prev, locations, error: '' }));
+    setState((prev) => ({
+      ...prev,
+      locations,
+      projectState: mergeProjectState(prev, { locations }),
+      error: '',
+    }));
+  }, []);
+
+  const updateWardrobe = useCallback((wardrobe) => {
+    if (!Array.isArray(wardrobe)) return;
+    setState((prev) => ({
+      ...prev,
+      wardrobe,
+      projectState: mergeProjectState(prev, { wardrobe }),
+      error: '',
+    }));
+  }, []);
+
+  const updateScript = useCallback((script) => {
+    if (!script) return;
+    setState((prev) => ({
+      ...prev,
+      script,
+      scriptStatus: 'ready',
+      scriptFileName: script.file_name || prev.scriptFileName,
+      projectState: mergeProjectState(prev, { script }),
+      error: '',
+    }));
+  }, []);
+
+  const updateShotPlan = useCallback(({ shotList, shotListMeta }) => {
+    setState((prev) => ({
+      ...prev,
+      shotList: Array.isArray(shotList) ? shotList : prev.shotList,
+      shotListMeta: shotListMeta || prev.shotListMeta,
+      projectState: mergeProjectState(prev, {
+        ...(Array.isArray(shotList) ? { shot_list: shotList } : {}),
+        ...(shotListMeta ? { shot_list_meta: shotListMeta } : {}),
+      }),
+      error: '',
+    }));
+  }, []);
+
+  const updateKnowledgeBase = useCallback((knowledgeBase) => {
+    if (!knowledgeBase) return;
+    setState((prev) => ({
+      ...prev,
+      knowledgeBase,
+      projectState: mergeProjectState(prev, { knowledge_base: knowledgeBase }),
+      error: '',
+    }));
   }, []);
 
   const updateCredits = useCallback((credits) => {
@@ -297,6 +364,10 @@ export function useStudioBackend() {
         ...prev,
         audioUrl: uploaded.audioUrl,
         uploadStatus: 'uploaded',
+        projectState: mergeProjectState(prev, {
+          audio_url: uploaded.audioUrl,
+          audio_duration_seconds: prev.duration || undefined,
+        }),
         error: '',
       }));
       return { ok: true, audioUrl: uploaded.audioUrl };
@@ -343,6 +414,7 @@ export function useStudioBackend() {
         analysis,
         analysisStatus: 'ready',
         duration: analysis.audio_duration_seconds || prev.duration,
+        projectState: mergeProjectState(prev, { analysis }),
         error: '',
       }));
       return { ok: true, analysis };
@@ -380,6 +452,7 @@ export function useStudioBackend() {
         script: data.script || prev.script,
         scriptStatus: 'ready',
         scriptFileName: data.script?.file_name || file.name,
+        projectState: mergeProjectState(prev, data.script ? { script: data.script } : {}),
         error: '',
       }));
       return { ok: true, script: data.script };
@@ -411,6 +484,11 @@ export function useStudioBackend() {
         script: data.script || prev.script,
         characters: Array.isArray(data.characters) && data.characters.length ? data.characters : prev.characters,
         locations: Array.isArray(data.locations) && data.locations.length ? data.locations : prev.locations,
+        projectState: mergeProjectState(prev, {
+          ...(data.script ? { script: data.script } : {}),
+          ...(Array.isArray(data.characters) && data.characters.length ? { characters: data.characters } : {}),
+          ...(Array.isArray(data.locations) && data.locations.length ? { locations: data.locations } : {}),
+        }),
         scriptStatus: 'ready',
         error: '',
       }));
@@ -438,6 +516,10 @@ export function useStudioBackend() {
     hydrateProject,
     updateCharacters,
     updateLocations,
+    updateWardrobe,
+    updateScript,
+    updateShotPlan,
+    updateKnowledgeBase,
     updateCredits,
     setAudioDuration,
     selectProject,

@@ -65,6 +65,9 @@ export async function POST(req) {
       ...plan.script,
       summary: plan.script.summary || plan.script.storyline || projectState.script?.summary || effectiveIdea,
       raw_text: projectState.script?.raw_text || plan.script.raw_text || "",
+      draft_shot_ideas: Array.isArray(plan.shot_list)
+        ? plan.shot_list
+        : (projectState.script?.draft_shot_ideas || []),
     };
 
     const newState = {
@@ -72,7 +75,6 @@ export async function POST(req) {
       script: mergedScript,
       characters: Array.isArray(plan.characters) ? plan.characters : (projectState.characters || []),
       locations: Array.isArray(plan.locations) ? plan.locations : (projectState.locations || []),
-      shot_list: Array.isArray(plan.shot_list) ? plan.shot_list : (projectState.shot_list || []),
       current_step: Math.max(Number(projectState.current_step) || 0, 4),
     };
 
@@ -89,7 +91,8 @@ export async function POST(req) {
       script: newState.script,
       characters: newState.characters,
       locations: newState.locations,
-      shot_list: newState.shot_list,
+      draft_shot_ideas: newState.script.draft_shot_ideas || [],
+      shot_list: Array.isArray(newState.shot_list) ? newState.shot_list : [],
     });
   } catch (error) {
     console.error("[studio/generate-script] failed:", error);

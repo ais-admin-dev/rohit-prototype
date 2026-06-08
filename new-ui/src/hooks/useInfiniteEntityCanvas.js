@@ -16,6 +16,7 @@ import {
   makeStandaloneCard,
   mergeNames,
   nodeIdsIntersectingBounds,
+  rearrangeCanvasNodes,
   rootRem,
   sameNames,
   seededNodes,
@@ -67,8 +68,6 @@ export function useInfiniteEntityCanvas({ entityType, names, projectId, route })
   const [draftEdge, setDraftEdge] = useState(null);
   const [selectionBox, setSelectionBox] = useState(null);
 
-  // Live mirrors so pointer handlers always read the latest graph + viewport
-  // without being recreated every frame (avoids stale-closure connection bugs).
   const nodesRef = useRef(nodes);
   const edgesRef = useRef(edges);
   const viewportRef = useRef(viewport);
@@ -215,7 +214,6 @@ export function useInfiniteEntityCanvas({ entityType, names, projectId, route })
     commitGraph(nodesRef.current, edgesRef.current.filter((e) => e.id !== id));
   }, [commitGraph]);
 
-  // Lightweight node update (e.g. card generation status) — not part of undo history.
   const patchNode = useCallback((id, patch) => {
     setNodes((current) => current.map((n) => (n.id === id ? { ...n, ...patch } : n)));
   }, []);
@@ -311,12 +309,18 @@ export function useInfiniteEntityCanvas({ entityType, names, projectId, route })
       if (tool === 'redo') redo();
       if (tool === 'fit') fitView();
       if (tool === 'minimap') setShowMinimap((value) => !value);
+      if (tool === 'rearrange') {
+        cancelMomentum();
+        commitGraph(rearrangeCanvasNodes(nodesRef.current, edgesRef.current), edgesRef.current);
+        setSelectedId(null); setSelectedIds([]);
+        setViewport({ x: 5, y: 8, scale: 0.82 });
+      }
       if (tool === 'zoom-in') zoomBy(1.16);
       if (tool === 'zoom-out') zoomBy(0.86);
     };
     window.addEventListener('entity-canvas:tool', onTool);
     return () => window.removeEventListener('entity-canvas:tool', onTool);
-  }, [fitView, redo, route, undo, zoomBy]);
+  }, [cancelMomentum, commitGraph, fitView, redo, route, undo, zoomBy]);
 
   useEffect(() => {
     const onKeyDown = (event) => {
@@ -477,15 +481,11 @@ export function useInfiniteEntityCanvas({ entityType, names, projectId, route })
         if (sourceNode) {
           const isSourceTemplate = sourceNode.type === 'template';
           const isTargetTemplate = targetNode.type === 'template';
-          // Rule: a template (source) connects to a character_card (target).
           if (isSourceTemplate !== isTargetTemplate) {
             const actualSource = isSourceTemplate ? sourceNode.id : targetNode.id;
             const actualTarget = isSourceTemplate ? targetNode.id : sourceNode.id;
             const exists = liveEdges.some((e) => e.source === actualSource && e.target === actualTarget);
             if (!exists) {
-              // A character card accepts only ONE input: drop any edge already
-              // feeding this card before wiring the new one in (a template may
-              // still feed many cards).
               const withoutCardInput = liveEdges.filter((e) => e.target !== actualTarget);
               commitGraph(liveNodes, [
                 ...withoutCardInput,

@@ -75,6 +75,9 @@ A standalone Next.js app separate from the backend/root app, used to build and v
 - `new-ui/src/components/DashboardScreen.js` — Project library UI for list/create/delete, with demo-mode fallback until auth is native.
 - `new-ui/src/components/EntityCanvasScreen.js` — Shared character/location infinite canvas screen, seeded from retained script/project entities into draggable empty templates.
 - `new-ui/src/hooks/useInfiniteEntityCanvas.js` — Pan/zoom/drag/box-select/history/minimap hook for entity canvases.
+- `new-ui/src/components/ShotsScreen.js` — Infinite shots canvas, with a visual shot-board container, scene boards, selectable shot cards, and an adjustable scene-duration timeline anchored under the selected shot.
+- `new-ui/src/components/ShotSceneContainer.js` — Visual shot-board frame that contains all scene boards and reports scene/shot/duration totals from current canvas bounds.
+- `new-ui/src/hooks/useShotsCanvas.js` — Shots canvas pan/zoom/drag/persist hook, including scene-duration layout and selected-shot timing state.
 - `new-ui/src/components/ScriptUploadScreen.js` — Script upload surface with generate-from-lyrics, explicit Analyse Script, and return-state Next actions.
 - `new-ui/src/components/ScriptAnalysisScreen.js` — Script analysis surface showing the full script, truncated scene/section cards, and extracted character/location names.
 - `new-ui/src/components/WorkflowStepMenu.js` — Hamburger dropdown that imports old UI workflow step semantics and maps available steps to new UI canvas routes.
@@ -93,7 +96,7 @@ Same 8-shade palette (`--jaffa-*`, `--mine-*`) and typefaces (Raleway / Catamara
 ### Sidebar pattern
 Two independent floating systems (`position: fixed`, left-anchored) — **not** a full-height app sidebar column:
 - **Workflow hamburger menu** (top-left): profile pill plus hamburger badge. Tapping the badge opens a dropdown from that origin; tapping again closes it. It follows the current new UI flow: Dashboard -> Audio Upload -> Music Player -> Audio Analysis -> Script Upload -> Script Analysis -> Brain Hub -> Characters -> Locations, then pending production surfaces (Looks, Shot Plan, Shots, Clips, Editor).
-- **Tools pill** (bottom-left): undo, redo, fit-to-screen, minimap, zoom-in, zoom-out. These publish route-scoped canvas tool events and become functional on Characters/Locations canvases.
+- **Tools pill** (bottom-left): undo, redo, fit-to-screen, rearrange, minimap, zoom-in, zoom-out. These publish route-scoped canvas tool events and become functional on Characters, Locations, and Shots canvases.
 
 ### Background
 `public/bg-pattern.png` tiled with `background-size: 25vw auto` (4 columns, infinite y) so the grain scales with browser zoom and tiles downward as content grows.
@@ -110,6 +113,9 @@ cd new-ui && npm run dev   # new UI on http://localhost:3002
 Set `STUDIO_BACKEND_ORIGIN` in `new-ui/.env.local` when the backend app is not on `http://localhost:3000`. Current transferred backend features are project dashboard list/create/delete/detail (`/api/dashboard/projects`, `/api/dashboard/projects/[projectId]`), audio upload (`/api/studio/upload-audio`), retained audio/analysis hydration, and audio analysis (`/api/analyze`). The dashboard boots first and imports existing projects by forwarding the old backend localhost session cookie for dashboard routes; bearer token query/local storage/env remains available until a native auth/session surface exists.
 
 ## Change Log
+- 2026-06-06: Added a shared bottom-left rearrange tool. Characters/Locations now compactly reflow template/output pairs while preserving links, and Shots saves a compact stacked production-board layout without changing scene timing.
+- 2026-06-06: Wrapped new UI Shots scene boards in a dynamic visual `ShotSceneContainer` with per-scene slots/headers so scenes read as contained sections inside the production board while preserving pan, drag, fit-view, selected-shot timeline, and duration persistence.
+- 2026-06-06: Added selectable shot cards on the new UI Shots canvas. Selecting a shot opens an anchored scene timeline below the card; timeline boundary drags and keyboard nudges update the same per-scene duration state that drives board layout and start-time cascading.
 - 2026-06-05: Added mouse-first box selection to the new UI entity canvases. Quick empty-canvas drag still pans, press-hold drag draws a marquee selection, Shift/Alt drag forces marquee selection, selected groups can be moved together, and Delete/Backspace removes selected nodes.
 - 2026-06-05: Made `/brain` the canonical new UI Brain Hub route while preserving `/` as a legacy alias, and allowed retained script-derived character/location state to keep the Brain Hub populated when returning from entity canvases.
 - 2026-06-03: Tightened character canvas state reconciliation so retained reference/wardrobe images from `project_state.characters` sync into templates after project hydration or route returns, and character saves immediately refresh the new UI studio character slice.

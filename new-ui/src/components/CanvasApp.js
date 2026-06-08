@@ -76,8 +76,9 @@ export default function CanvasApp() {
         // Update the global background scroll if the scrolling element is the screen layer itself,
         // or its immediate container (like .dashboard-screen, .analysis-screen)
         if (screenNode && (target === screenNode || target.parentElement === screenNode)) {
-          document.documentElement.style.setProperty('--bg-scroll-x', `-${target.scrollLeft}px`);
-          document.documentElement.style.setProperty('--bg-scroll-y', `-${target.scrollTop}px`);
+          const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+          document.documentElement.style.setProperty('--bg-scroll-x', `-${target.scrollLeft / rem}rem`);
+          document.documentElement.style.setProperty('--bg-scroll-y', `-${target.scrollTop / rem}rem`);
         }
       }
     };
@@ -287,6 +288,11 @@ export default function CanvasApp() {
             <path d="M3 8V3h5M14 3h5v5M19 14v5h-5M8 19H3v-5" />
           </svg>
         </button>
+        <button className="tool-btn" aria-label="Rearrange canvas" onClick={() => dispatchCanvasTool('rearrange')} type="button">
+          <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round">
+            <path d="M4 5h5v5H4zM13 5h5v5h-5zM4 14h5v3H4zM13 14h5v3h-5z" /><path d="M9 7.5h4M9 15.5h4" />
+          </svg>
+        </button>
         <button className="tool-btn" aria-label="Toggle minimap" onClick={() => dispatchCanvasTool('minimap')} type="button">
           <svg viewBox="0 0 22 22" fill="none" stroke="currentColor" strokeWidth="1.75">
             <circle cx="13.5" cy="9.5" r="5.5" /><circle cx="8.5" cy="13.5" r="4" />
@@ -431,7 +437,12 @@ export default function CanvasApp() {
         title="LOCATION BRAIN DUMP"
       />
 
-      <ShotsScreen onBack={() => navigateCanvas('/')} />
+      <ShotsScreen
+        scenes={studio.script?.scenes || []}
+        shotList={studio.shotList || []}
+        projectId={studio.projectId}
+        onBack={() => navigateCanvas('/')}
+      />
 
       {/* ── Audio Player screen (pre-analyse) ── */}
       <div className="screen screen-player" data-route="/player">

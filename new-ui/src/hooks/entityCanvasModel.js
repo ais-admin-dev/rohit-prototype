@@ -2,6 +2,10 @@ const TEMPLATE_WIDTH = 51.5;
 const TEMPLATE_HEIGHT = 29;
 const CARD_WIDTH = 26;
 const CARD_HEIGHT = 29;
+const PAIR_GAP = 3.5;
+const GRID_GAP_X = 3.5;
+const GRID_GAP_Y = 2.5;
+const CARD_STACK_GAP = 1.25;
 
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 2.2;
@@ -30,8 +34,6 @@ export const isCardNode = (node) => node?.type === 'character_card' || node?.typ
 
 export function makeNodePair(type, name, index) {
   const columns = 2;
-  const gapX = 40;
-  const gapY = 8;
 
   const basePath = type === 'characters' ? 'Character' : 'Location';
   const nodeName = name || `${basePath} ${index + 1}`;
@@ -39,8 +41,8 @@ export function makeNodePair(type, name, index) {
   const templateId = `${type}-template-${name || 'template'}-${index}-${Date.now()}`;
   const cardId = `${type}-card-${name || 'card'}-${index}-${Date.now()}`;
 
-  const x = (index % columns) * (TEMPLATE_WIDTH + CARD_WIDTH + gapX);
-  const y = Math.floor(index / columns) * (TEMPLATE_HEIGHT + gapY);
+  const x = (index % columns) * (TEMPLATE_WIDTH + PAIR_GAP + CARD_WIDTH + GRID_GAP_X);
+  const y = Math.floor(index / columns) * (TEMPLATE_HEIGHT + GRID_GAP_Y);
 
   const templateNode = {
     id: templateId,
@@ -60,7 +62,7 @@ export function makeNodePair(type, name, index) {
     type: cardTypeFor(type),
     entityType: type,
     name: `${nodeName} Output`,
-    x: x + TEMPLATE_WIDTH + 8,
+    x: x + TEMPLATE_WIDTH + PAIR_GAP,
     y,
     status: 'empty',
   };
@@ -72,9 +74,9 @@ export function makeNodePair(type, name, index) {
 }
 
 export function makeStandaloneCard(type, index, existingNodes) {
-  const x = existingNodes.length ? Math.max(...existingNodes.map((node) => node.x)) + TEMPLATE_WIDTH + 8 : 0;
+  const x = existingNodes.length ? Math.max(...existingNodes.map((node) => node.x)) + TEMPLATE_WIDTH + PAIR_GAP : 0;
   const y = existingNodes.length
-    ? Math.max(...existingNodes.map((node) => node.y)) + Math.max(TEMPLATE_HEIGHT, CARD_HEIGHT) + 8
+    ? Math.max(...existingNodes.map((node) => node.y)) + Math.max(TEMPLATE_HEIGHT, CARD_HEIGHT) + GRID_GAP_Y
     : 0;
   const base = type === 'characters' ? 'Character' : 'Location';
 
@@ -87,6 +89,51 @@ export function makeStandaloneCard(type, index, existingNodes) {
     y,
     status: 'empty',
   };
+}
+
+export function rearrangeCanvasNodes(nodes, edges) {
+  const sourceToTargets = new Map();
+  const pairedCards = new Set();
+  edges.forEach((edge) => {
+    const list = sourceToTargets.get(edge.source) || [];
+    list.push(edge.target);
+    sourceToTargets.set(edge.source, list);
+    pairedCards.add(edge.target);
+  });
+
+  const byId = new Map(nodes.map((node) => [node.id, node]));
+  const templates = nodes.filter((node) => node.type === 'template');
+  const standaloneCards = nodes.filter((node) => isCardNode(node) && !pairedCards.has(node.id));
+  const pairWidth = TEMPLATE_WIDTH + PAIR_GAP + CARD_WIDTH;
+  const columns = templates.length >= 7 ? 3 : templates.length > 1 ? 2 : 1;
+
+  const placed = new Map();
+  templates.forEach((template, index) => {
+    const col = index % columns;
+    const row = Math.floor(index / columns);
+    const x = col * (pairWidth + GRID_GAP_X);
+    const y = row * (TEMPLATE_HEIGHT + GRID_GAP_Y);
+    placed.set(template.id, { x, y });
+    (sourceToTargets.get(template.id) || []).forEach((cardId, cardIndex) => {
+      const card = byId.get(cardId);
+      if (card && isCardNode(card)) {
+        placed.set(card.id, { x: x + TEMPLATE_WIDTH + PAIR_GAP, y: y + cardIndex * (CARD_HEIGHT + CARD_STACK_GAP) });
+      }
+    });
+  });
+
+  const cardStartRow = Math.ceil(templates.length / columns);
+  const standaloneColumns = templates.length ? columns : Math.min(Math.max(standaloneCards.length, 1), 4);
+  standaloneCards.forEach((card, index) => {
+    const col = index % standaloneColumns;
+    const row = cardStartRow + Math.floor(index / standaloneColumns);
+    placed.set(card.id, {
+      x: templates.length ? col * (pairWidth + GRID_GAP_X) + TEMPLATE_WIDTH + PAIR_GAP : col * (CARD_WIDTH + GRID_GAP_X),
+      y: row * (CARD_HEIGHT + GRID_GAP_Y),
+    });
+  });
+
+  return nodes.map((node) => (placed.has(node.id) ? { ...node, ...placed.get(node.id) } : node));
 }
 
 export function seededNodes(type, names) {

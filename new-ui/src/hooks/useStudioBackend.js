@@ -35,6 +35,7 @@ const initialState = () => {
     scriptFileName: '',
     characters: [],
     locations: [],
+    shotList: [],
     credits: 100,
     error: '',
   };
@@ -88,6 +89,7 @@ function retainedProjectState(project = {}, summary = {}, options = {}) {
     scriptFileName: hasScript ? (scriptState.file_name || '') : '',
     characters: Array.isArray(projectState.characters) ? projectState.characters : [],
     locations: Array.isArray(projectState.locations) ? projectState.locations : [],
+    shotList: Array.isArray(projectState.shot_list) ? projectState.shot_list : [],
     credits: Number.isFinite(projectState.studio_credits) ? projectState.studio_credits : 100,
   };
 }
